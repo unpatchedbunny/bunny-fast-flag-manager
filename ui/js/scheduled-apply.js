@@ -1,4 +1,4 @@
-// Flag Studio UI: Scheduled apply, history, confirm dialog.
+// Bunny Fast Flag Manager UI: Scheduled apply, history, confirm dialog.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Scheduled Apply (B2) ===

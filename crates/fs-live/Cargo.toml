@@ -1,6 +1,6 @@
 [package]
 name = "fs-live"
-description = "Flag Studio live writer: puts flag values into the running Roblox client at the addresses the local read found, and reads them back."
+description = "Bunny Fast Flag Manager live writer: puts flag values into the running Roblox client at the addresses the local read found, and reads them back."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

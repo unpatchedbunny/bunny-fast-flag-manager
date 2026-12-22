@@ -1,4 +1,4 @@
-// Settings > Application > Updates: Flag Studio self-update
+// Settings > Application > Updates: Bunny Fast Flag Manager self-update
 // (backend: api.get_update_status & co.).
 
 let _updPoll = null;      // fast poll while a download runs
@@ -33,7 +33,7 @@ function renderUpdateStatus(st) {
     if (downloading) {
         text = `Downloading v${st.version} ... ${st.progress}%`;
     } else if (st.progress === 100) {
-        text = `Installing v${st.version} - Flag Studio restarts when it is done`;
+        text = `Installing v${st.version} - Bunny Fast Flag Manager restarts when it is done`;
     } else if (st.error) {
         text = st.error;
         cls = "err";
@@ -52,7 +52,7 @@ function renderUpdateStatus(st) {
     } else {
         text = "Not checked yet";
     }
-    // The last launched install, reported once Flag Studio started again.
+    // The last launched install, reported once Bunny Fast Flag Manager started again.
     const r = st.result;
     if (r && r.state === "failed" && !downloading) {
         text += ` - the update to v${r.version} didn't install: ${r.reason}`;
@@ -122,7 +122,7 @@ async function installUpdateNow() {
         if (typeof showConfirmModal !== "function") return resolve(true);
         showConfirmModal(
             `Update to v${st.version || "?"}`,
-            "Flag Studio downloads the new version, checks it, closes and installs it, " +
+            "Bunny Fast Flag Manager downloads the new version, checks it, closes and installs it, " +
                 "then starts again. Roblox keeps running.",
             () => resolve(true),
             { okLabel: "Update", danger: false, onCancel: () => resolve(false) },
@@ -169,10 +169,10 @@ window.addEventListener("bridgeready", () => {
 function resetToDefaults() {
     if (!hasApi("reset_to_defaults")) return;
     showConfirmModal(
-        "Reset Flag Studio to default?",
+        "Reset Bunny Fast Flag Manager to default?",
         "This removes every setting, your flags, presets, custom flags, history " +
             "and caches, as on a fresh install. Flags written for Roblox are cleared " +
-            "and Flag Studio restarts. A backup .zip is saved first in " +
+            "and Bunny Fast Flag Manager restarts. A backup .zip is saved first in " +
             "%USERPROFILE%\\.FFlagManager\\reset_backups.",
         async () => {
             const btn = document.getElementById("reset-all-btn");
@@ -220,7 +220,7 @@ function _riskNoticeBody() {
     const wrap = document.createElement("div");
     wrap.className = "risk-notice";
     const items = [
-        ["What it does", "Flag Studio writes Fast Flags to Roblox's ClientAppSettings.json and, while Roblox runs, into the running game's memory."],
+        ["What it does", "Bunny Fast Flag Manager writes Fast Flags to Roblox's ClientAppSettings.json and, while Roblox runs, into the running game's memory."],
         ["The risk", "Changing a running game this way may break Roblox's Terms of Use. Roblox can block flags or act on accounts. Use it at your own risk."],
         ["Going back", "Turn off Flags on, or use Settings › Reset to default, to put everything back."],
     ];

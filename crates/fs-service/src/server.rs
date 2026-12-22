@@ -2,7 +2,7 @@
 //!
 //! A live read is the server's value only for a flag that wasn't in
 //! ClientAppSettings.json when this client started, isn't in the user's list,
-//! and that Flag Studio hasn't written in this client. Such reads are kept in
+//! and that Bunny Fast Flag Manager hasn't written in this client. Such reads are kept in
 //! `server_values.json`, so the Browser shows them later and while Roblox is
 //! closed. Nothing here touches the network.
 
@@ -230,7 +230,7 @@ impl Studio {
     }
 
     /// Once per session, after the server settings are in: keep the server
-    /// value of every flag Flag Studio hasn't set.
+    /// value of every flag Bunny Fast Flag Manager hasn't set.
     fn server_snapshot(&self, live: Arc<dyn LiveFlags>) {
         {
             let mut s = self.inner.server.lock();

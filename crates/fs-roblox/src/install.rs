@@ -1,6 +1,6 @@
 //! Finding Roblox builds on disk.
 //!
-//! Flag Studio writes flag files only into the stock install
+//! Bunny Fast Flag Manager writes flag files only into the stock install
 //! (`%LOCALAPPDATA%\Roblox\Versions`). Third-party launchers (Bloxstrap,
 //! Fishstrap, ...) manage their own `ClientAppSettings.json`; their folders are
 //! used only when there is no stock install, and then merged, never replaced.
@@ -10,7 +10,7 @@ use std::time::SystemTime;
 
 use crate::PLAYER_EXES;
 
-/// Version roots of the launchers Flag Studio knows, relative to LOCALAPPDATA.
+/// Version roots of the launchers Bunny Fast Flag Manager knows, relative to LOCALAPPDATA.
 pub const LAUNCHER_ROOTS: &[&[&str]] = &[
     &["Roblox", "Versions"],
     &["Bloxstrap", "Versions"],

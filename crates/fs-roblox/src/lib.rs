@@ -1,4 +1,4 @@
-//! Roblox integration for Flag Studio.
+//! Roblox integration for Bunny Fast Flag Manager.
 //!
 //! - [`install`]   which Roblox builds exist and which one is "yours"
 //! - [`clientapp`] writing and clearing `ClientAppSettings.json`

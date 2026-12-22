@@ -1,4 +1,4 @@
-// Flag Studio UI: motion helpers. Sliding tab underline, exit animations for
+// Bunny Fast Flag Manager UI: motion helpers. Sliding tab underline, exit animations for
 // dialogs and menus, easing for the collapsible panes and the toast stack,
 // the Light Mode reveal and the Apply pulse. The styles live in css/motion.css.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.

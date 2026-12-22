@@ -1,4 +1,4 @@
-//! Flag Studio updates from a GitHub repository's latest release.
+//! Bunny Fast Flag Manager updates from a GitHub repository's latest release.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;

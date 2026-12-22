@@ -1,6 +1,6 @@
 [package]
 name = "fs-fetch"
-description = "Flag Studio downloads: the latest Roblox version number and Flag Studio updates from GitHub releases."
+description = "Bunny Fast Flag Manager downloads: the latest Roblox version number and Bunny Fast Flag Manager updates from GitHub releases."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

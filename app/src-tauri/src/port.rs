@@ -95,7 +95,7 @@ impl SystemRoblox {
         let (kept, written, odd) = match early::prewrite(p, base, saved, plan) {
             early::Prewrite::NoFit => {
                 self.console.warn(format!(
-                    "[!] {TAG}: skipped — the saved flag list is for another Roblox version; Flag Studio reads it again once Roblox runs"
+                    "[!] {TAG}: skipped — the saved flag list is for another Roblox version; Bunny Fast Flag Manager reads it again once Roblox runs"
                 ));
                 return None;
             }
@@ -152,7 +152,7 @@ impl SystemRoblox {
             }
             dump = self.dumper.saved_for_build(&build);
         }
-        let dump = dump.ok_or_else(|| format!("Flag Studio hasn't read {build} yet"))?;
+        let dump = dump.ok_or_else(|| format!("Bunny Fast Flag Manager hasn't read {build} yet"))?;
         let t0 = Instant::now();
         let s = Session::attach(pid, &dump)?;
         self.console.ok(format!(
@@ -242,7 +242,7 @@ impl RobloxPort for SystemRoblox {
             let saved = self.dumper.saved_for_build(&build).or_else(|| self.dumper.read_exe(&exe, &build));
             let Some(saved) = saved else {
                 self.console.info(format!(
-                    "[*] Write flags before Roblox starts: skipped — Flag Studio couldn't read {build} yet (it reads it once Roblox runs)"
+                    "[*] Write flags before Roblox starts: skipped — Bunny Fast Flag Manager couldn't read {build} yet (it reads it once Roblox runs)"
                 ));
                 return None;
             };

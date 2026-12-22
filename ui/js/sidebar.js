@@ -1,4 +1,4 @@
-// Flag Studio UI: Available Flags sidebar: virtual list, search, quick add / drag & drop.
+// Bunny Fast Flag Manager UI: Available Flags sidebar: virtual list, search, quick add / drag & drop.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Virtual Scroll Engine for Sidebar ===

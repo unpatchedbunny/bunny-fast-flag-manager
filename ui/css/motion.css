@@ -1,4 +1,4 @@
-/* Flag Studio UI: motion layer. Shared timing, and the small animations that
+/* Bunny Fast Flag Manager UI: motion layer. Shared timing, and the small animations that
    make the app feel smooth: tab and panel entrances, dialog and menu pop-ins,
    toast stacking, toggle springs, collapsing panes and loading feedback.
    Exit animations and the tab underline are driven by js/motion.js.

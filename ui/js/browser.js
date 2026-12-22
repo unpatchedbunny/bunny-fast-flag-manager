@@ -1,4 +1,4 @@
-// Flag Studio UI: Browser tab: search and edit every flag.
+// Bunny Fast Flag Manager UI: Browser tab: search and edit every flag.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // ===== Browser tab: search every flag, edit it in place =====
@@ -193,7 +193,7 @@ const BROWSER_ROUTES = {
     start: ["Start", "from start", "Written just before Roblox starts (Settings › Write flags before Roblox starts)"],
     live: ["Live", "live", "Changes the running game right away (rejoin a server if you don't see a difference)"],
     restart: ["Restart", "at restart", "Applies the next time Roblox starts"],
-    ignored: ["Ignored", "ignored", "Roblox doesn't let Flag Studio change this flag"],
+    ignored: ["Ignored", "ignored", "Roblox doesn't let Bunny Fast Flag Manager change this flag"],
     missing: ["Missing", "not in this build", "This flag doesn't exist in your Roblox version"],
     fps: ["FPS", "FPS unlocker", "FPS Unlocker sets the frame rate instead (Settings › Performance)"],
 };
@@ -298,7 +298,7 @@ function browserSetLiveStatus(live) {
         t = live.reason || "Edits apply when Roblox restarts";
     } else if (live.gated) {
         label = "Reading Roblox…";
-        t = "Flag Studio is reading this Roblox version; edits are saved until then";
+        t = "Bunny Fast Flag Manager is reading this Roblox version; edits are saved until then";
         c = "warn";
     } else if (live.paused) {
         label = "Flags off";
@@ -419,7 +419,7 @@ function browserBlur(el) {
 function browserLiveText(name, value, live, allowlisted) {
     const head = `${name} = ${value}`;
     const ignored = allowlisted === false;
-    if (!live) return `${head} saved.` + (ignored ? " Roblox won't load this flag from its settings file; it only works while Flag Studio writes it into the running game." : "");
+    if (!live) return `${head} saved.` + (ignored ? " Roblox won't load this flag from its settings file; it only works while Bunny Fast Flag Manager writes it into the running game." : "");
     switch (live.reason) {
         case "written":
             return `${head} applied to the running game` + (live.verified ? " ✓" : " (could not confirm)") +
@@ -435,7 +435,7 @@ function browserLiveText(name, value, live, allowlisted) {
                 ? `${head} saved, not applied: it can't be changed while Roblox runs, and Roblox won't load it from its settings file.`
                 : `${head} saved; Roblox reads this flag only at startup, so restart Roblox.`;
         case "gated":
-            return `${head} saved; not applied yet — Flag Studio is still reading this Roblox version.`;
+            return `${head} saved; not applied yet — Bunny Fast Flag Manager is still reading this Roblox version.`;
         case "paused":
             return `${head} saved; flags are off.`;
         case "busy":

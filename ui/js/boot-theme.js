@@ -1,4 +1,4 @@
-// Flag Studio UI: apply Light Mode before first paint (the app is black & white only).
+// Bunny Fast Flag Manager UI: apply Light Mode before first paint (the app is black & white only).
 
 (function () {
     try {

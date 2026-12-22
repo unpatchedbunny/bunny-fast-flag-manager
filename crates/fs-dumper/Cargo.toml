@@ -1,6 +1,6 @@
 [package]
 name = "fs-dumper"
-description = "Flag Studio local flag reader: finds Roblox's FFlag map in the running client and saves every flag's name, prefix and compiled-in value. Read-only."
+description = "Bunny Fast Flag Manager local flag reader: finds Roblox's FFlag map in the running client and saves every flag's name, prefix and compiled-in value. Read-only."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

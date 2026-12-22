@@ -200,7 +200,7 @@ impl Studio {
     /// Back the data folder up into `reset_backups/<time>/`, wipe it and
     /// reload defaults. Returns the backup folder.
     pub fn reset_to_defaults(&self) -> Value {
-        self.console().info("[*] Reset to default: backing up and clearing Flag Studio's data...");
+        self.console().info("[*] Reset to default: backing up and clearing Bunny Fast Flag Manager's data...");
         self.clear_clientapp_json();
         let root = self.inner.paths.root().to_path_buf();
         let backups = self.inner.paths.reset_backups();

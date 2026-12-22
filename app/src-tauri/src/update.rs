@@ -1,4 +1,4 @@
-//! Flag Studio updates from GitHub releases (Settings → Updates).
+//! Bunny Fast Flag Manager updates from GitHub releases (Settings → Updates).
 //!
 //! The installer must match the release's size and SHA-256 before it runs.
 //! Each launched install is recorded; the next start reports whether it
@@ -15,12 +15,12 @@ use parking_lot::{const_mutex, Mutex};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-const RELEASE_REPO: &str = "unpatchedbunny/flag-studio";
-const ASSET_GUESS: &str = "Flag.Studio_{version}_x64-setup.exe";
+const RELEASE_REPO: &str = "unpatchedbunny/bunny-fast-flag-manager";
+const ASSET_GUESS: &str = "Bunny.Fast.Flag.Manager_{version}_x64-setup.exe";
 const MAX_AUTO_ATTEMPTS: u64 = 2;
 const CHECK_EVERY: Duration = Duration::from_secs(600);
 const RETRY_EVERY: Duration = Duration::from_secs(60);
-/// NSIS: silent, keep the user's shortcut choices, start Flag Studio when done.
+/// NSIS: silent, keep the user's shortcut choices, start Bunny Fast Flag Manager when done.
 const SETUP_ARGS: [&str; 3] = ["/S", "/UPDATE", "/R"];
 
 struct Upd {
@@ -122,14 +122,15 @@ pub fn check(studio: &Studio) -> Value {
                 if u.available.as_ref().map(|a| a.version.as_str()) != Some(rel.version.as_str()) {
                     if rel.installer.is_some() {
                         studio.console().ok(format!(
-                            "[*] Flag Studio v{} is available (you have v{}): Settings > Application > Updates",
+                            "[*] Bunny Fast Flag Manager v{} is available (you have v{}): Settings > Application > Updates",
                             rel.version,
                             fs_core::APP_VERSION
                         ));
                     } else {
-                        studio
-                            .console()
-                            .warn(format!("[!] Flag Studio v{} is out, but its release has no installer", rel.version));
+                        studio.console().warn(format!(
+                            "[!] Bunny Fast Flag Manager v{} is out, but its release has no installer",
+                            rel.version
+                        ));
                     }
                 }
                 u.available = Some(rel);
@@ -170,10 +171,11 @@ fn install_inner(app: &AppHandle, studio: &Studio, silent: bool) -> bool {
         let mut u = UPD.lock();
         (u.error, u.progress) = (String::new(), Some(0));
     }
-    studio
-        .console()
-        .info(format!("[*] {}ownloading Flag Studio v{version}...", if silent { "Auto Update: d" } else { "D" }));
-    let dest = std::env::temp_dir().join(format!("FlagStudio_Setup_{version}.exe"));
+    studio.console().info(format!(
+        "[*] {}ownloading Bunny Fast Flag Manager v{version}...",
+        if silent { "Auto Update: d" } else { "D" }
+    ));
+    let dest = std::env::temp_dir().join(format!("BunnyFastFlagManager_Setup_{version}.exe"));
     let setup =
         match release::download_verified(&asset, &dest, &NEVER, &mut |p| UPD.lock().progress = Some(i64::from(p))) {
             Ok(p) => p,
@@ -197,7 +199,7 @@ fn install_inner(app: &AppHandle, studio: &Studio, silent: bool) -> bool {
         return false;
     }
     UPD.lock().progress = Some(100);
-    studio.console().ok("[*] Installing the update - Flag Studio restarts when it is done");
+    studio.console().ok("[*] Installing the update - Bunny Fast Flag Manager restarts when it is done");
     crate::window::shutdown(app, studio);
     std::process::exit(0);
 }

@@ -10,9 +10,10 @@ pub fn start_fix(studio: &Studio) -> Value {
     let installed = Install::system().and_then(|i| i.version_string());
     let (state, message) = match installed {
         None => ("no_roblox", "No Roblox installation was detected."),
-        Some(_) => {
-            ("refresh_failed", "Open Roblox: Flag Studio reads this build's flag list on its own while it runs.")
-        }
+        Some(_) => (
+            "refresh_failed",
+            "Open Roblox: Bunny Fast Flag Manager reads this build's flag list on its own while it runs.",
+        ),
     };
     studio
         .console()

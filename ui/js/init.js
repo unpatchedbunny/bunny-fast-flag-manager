@@ -1,4 +1,4 @@
-// Flag Studio UI: Loading screen and app initialisation (bridgeready).
+// Bunny Fast Flag Manager UI: Loading screen and app initialisation (bridgeready).
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Loading Screen Logic ===
@@ -41,7 +41,7 @@ function hideLoadingScreen() {
 // Let mouse side buttons (X1/X2 = back/forward) and middle-click
 // pass through to the OS / mouse driver instead of being consumed
 // by the embedded browser for navigation. Without this, side-button
-// macros (e.g. media skip) don't fire while Flag Studio is focused. We only
+// macros (e.g. media skip) don't fire while Bunny Fast Flag Manager is focused. We only
 // cancel the browser's default action — events still reach our own
 // listeners (e.g. the kill-switch bind capture).
 (function suppressBrowserMouseNav() {
@@ -182,7 +182,7 @@ window.addEventListener("bridgeready", async function () {
     // Initialize Layout
     initResizers();
 
-    // First start: what Flag Studio changes, and the account risk.
+    // First start: what Bunny Fast Flag Manager changes, and the account risk.
     if (typeof showRiskNotice === "function") showRiskNotice(false);
 
     // Start checking for updates in the background

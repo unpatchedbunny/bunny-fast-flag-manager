@@ -1,5 +1,5 @@
 {
-  "name": "flag-studio",
+  "name": "bunny-fast-flag-manager",
   "private": true,
   "scripts": {
     "dev": "tauri dev",

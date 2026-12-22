@@ -1,4 +1,4 @@
-// Flag Studio UI: Settings load/save and the flag-enforcement toggle.
+// Bunny Fast Flag Manager UI: Settings load/save and the flag-enforcement toggle.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Settings ===

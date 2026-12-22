@@ -65,7 +65,7 @@ pub fn to_hpp(d: &Value) -> String {
     let mut lines = vec![
         "#pragma once".to_string(),
         "/* =============================================================".into(),
-        "/*                   Flag Studio Local Dumper                   ".into(),
+        "/*             Bunny Fast Flag Manager Local Dumper             ".into(),
         "/*     For educational purposes only. Technique from            ".into(),
         "/*     NtReadVirtualMemory/Roblox-FFlag-Dumper,                 ".into(),
         "/*     adapted by theo (https://imtheo.lol/)                    ".into(),

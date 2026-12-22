@@ -1,4 +1,4 @@
-//! Flag Studio domain core.
+//! Bunny Fast Flag Manager domain core.
 //!
 //! Everything in this crate is platform independent and deterministic: it
 //! reads and writes files under an injected [`paths::AppPaths`] root and never

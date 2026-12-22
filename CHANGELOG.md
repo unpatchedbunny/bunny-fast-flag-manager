@@ -2,10 +2,10 @@
 
 ## 1.1.0
 
-- **Write flags before Roblox starts** now works on the first launch after a Roblox update: Flag Studio reads the new version's flags from its exe file when it hasn't seen that version run yet. Text flags and a few others still wait until Roblox runs.
+- **Write flags before Roblox starts** now works on the first launch after a Roblox update: Bunny Fast Flag Manager reads the new version's flags from its exe file when it hasn't seen that version run yet. Text flags and a few others still wait until Roblox runs.
 - **Renamed flags**: when Roblox only changes the number at the end of a flag's name (`FFlagName4` to `FFlagName5`), the Editor offers to switch your flag to the new name and keeps its value and binds. It never switches by itself.
-- Works with launchers that keep Roblox in one fixed folder, like Fishstrap's Static Directory: Flag Studio now tells the Roblox version from the exe there.
-- Built-in values stay correct when flags were written before Flag Studio first read a Roblox version.
+- Works with launchers that keep Roblox in one fixed folder, like Fishstrap's Static Directory: Bunny Fast Flag Manager now tells the Roblox version from the exe there.
+- Built-in values stay correct when flags were written before Bunny Fast Flag Manager first read a Roblox version.
 
 Changing a running game may break Roblox's Terms of Use. Use it at your own risk. The installer isn't code-signed, so Windows SmartScreen may show a warning.
 
@@ -18,9 +18,9 @@ First release.
 - **Presets**, import and export.
 - **FPS Unlocker**: sets the frame rate cap in Roblox's settings file and restores Roblox's own value when turned off.
 - **Launch & Apply**, and optional launch when you press Play on the website.
-- **Roblox version check**: check only. Flag Studio never downloads, installs or deletes Roblox.
+- **Roblox version check**: check only. Bunny Fast Flag Manager never downloads, installs or deletes Roblox.
 - **Updates** from GitHub releases, checked by size and SHA-256.
 
-Flag Studio is a fork of [Roblox FastFlag Manager](https://github.com/4anti/Roblox-Fastflag-Manager) by 4nti. Noncommercial use only.
+Bunny Fast Flag Manager is a fork of [Roblox FastFlag Manager](https://github.com/4anti/Roblox-Fastflag-Manager) by 4nti. Noncommercial use only.
 
 Changing a running game may break Roblox's Terms of Use. Use it at your own risk. The installer isn't code-signed, so Windows SmartScreen may show a warning.

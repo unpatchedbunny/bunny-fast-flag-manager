@@ -1,4 +1,4 @@
-// Flag Studio UI: Global UI state.
+// Bunny Fast Flag Manager UI: Global UI state.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === State ===

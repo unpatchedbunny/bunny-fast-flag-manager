@@ -1,4 +1,4 @@
-// Flag Studio UI: Apply / launch actions, status, console, utilities.
+// Bunny Fast Flag Manager UI: Apply / launch actions, status, console, utilities.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Actions ===
@@ -202,7 +202,7 @@ async function clearAll() {
 // === Integrity stop ===
 // The build failed its integrity check. Stop with a clear notice that can't
 // be dismissed; the backend refuses Apply too. User data is never touched.
-const OFFICIAL_RELEASES_URL = "https://github.com/unpatchedbunny/flag-studio/releases";
+const OFFICIAL_RELEASES_URL = "https://github.com/unpatchedbunny/bunny-fast-flag-manager/releases";
 
 function showIntegrityStop() {
     if (document.getElementById("integrity-stop")) return;
@@ -217,11 +217,11 @@ function showIntegrityStop() {
         "background:rgba(0,0,0,0.72); -webkit-app-region:no-drag;";
     overlay.innerHTML = `
 <div style="max-width:440px; margin:16px; padding:20px 22px; border-radius:10px; background:var(--bg-panel, #15151b); border:1px solid rgba(248,113,113,0.45); color:var(--text, #eee); font-size:13px; line-height:1.5;">
-  <div id="integrity-stop-title" style="font-size:15px; font-weight:700; color:var(--error, #f87171); margin-bottom:8px;">Flag Studio stopped</div>
+  <div id="integrity-stop-title" style="font-size:15px; font-weight:700; color:var(--error, #f87171); margin-bottom:8px;">Bunny Fast Flag Manager stopped</div>
   <div id="integrity-stop-body">
-    <p style="margin:0 0 8px;">This copy of Flag Studio failed its integrity check: some of its bundled files don't match the official release.</p>
-    <p style="margin:0 0 8px;">Flag Studio won't apply flags. <b>Your flags, presets and settings were not changed.</b></p>
-    <p style="margin:0;">Reinstall Flag Studio from the official release page. If this is already the official release, please report it.</p>
+    <p style="margin:0 0 8px;">This copy of Bunny Fast Flag Manager failed its integrity check: some of its bundled files don't match the official release.</p>
+    <p style="margin:0 0 8px;">Bunny Fast Flag Manager won't apply flags. <b>Your flags, presets and settings were not changed.</b></p>
+    <p style="margin:0;">Reinstall Bunny Fast Flag Manager from the official release page. If this is already the official release, please report it.</p>
   </div>
   <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
     <button class="btn btn-subtle" style="padding:6px 16px;" id="integrity-stop-download">Open release page</button>

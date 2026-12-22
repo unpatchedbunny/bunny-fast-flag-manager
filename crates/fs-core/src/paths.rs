@@ -1,4 +1,4 @@
-//! Where Flag Studio keeps its data.
+//! Where Bunny Fast Flag Manager keeps its data.
 //!
 //! The data folder is `~/.FFlagManager`. `FLAG_STUDIO_HOME` points the app at another folder (tests, dev runs
 //! that must not touch real data).

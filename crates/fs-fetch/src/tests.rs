@@ -5,7 +5,7 @@ use crate::roblox::*;
 fn versions() {
     assert_eq!(parse_version("v1.0.0"), Some((1, 0, 0, 1)));
     assert_eq!(parse_version("1.3.0-rc.1"), Some((1, 3, 0, 0)));
-    assert_eq!(parse_version("Flag Studio 1.2"), Some((1, 2, 0, 1)));
+    assert_eq!(parse_version("Bunny Fast Flag Manager 1.2"), Some((1, 2, 0, 1)));
     assert_eq!(parse_version("latest"), None);
     assert!(is_newer("v1.3.0", "1.3.0-rc.1"));
     assert!(!is_newer("1.0.0", "1.3.0-rc.1"));

@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Flag Studio</title>
+        <title>Bunny Fast Flag Manager</title>
         <link rel="stylesheet" href="css/base.css" />
         <link rel="stylesheet" href="css/titlebar.css" />
         <link rel="stylesheet" href="css/layout.css" />
@@ -82,7 +82,7 @@
                         text-transform: uppercase;
                     "
                 >
-                    Starting Flag Studio
+                    Starting Bunny Fast Flag Manager
                 </div>
                 <div
                     id="loading-subtext"
@@ -144,8 +144,8 @@
             <!-- Title Bar -->
             <div class="titlebar bridge-drag-region">
                 <div class="titlebar-brand">
-                    <div class="titlebar-icon">FS</div>
-                    <span class="titlebar-title">Flag Studio</span>
+                    <div class="titlebar-icon">BF</div>
+                    <span class="titlebar-title">Bunny Fast Flag Manager</span>
 
                     <div class="version-checker" id="version-checker">
                         <div class="vc-dot" id="vc-dot"></div>
@@ -880,7 +880,7 @@
                                         <input
                                             type="checkbox"
                                             id="settings-auto-clear-json"
-                                            aria-label="Remove flags from Roblox when Flag Studio or Roblox closes"
+                                            aria-label="Remove flags from Roblox when Bunny Fast Flag Manager or Roblox closes"
                                             onchange="
                                                 setAutoClearJson(this.checked)
                                             "
@@ -888,14 +888,14 @@
                                         <div class="toggle-slider"></div>
                                     </label>
                                     <span class="settings-label"
-                                        >Remove flags from Roblox when Flag Studio or Roblox
+                                        >Remove flags from Roblox when Bunny Fast Flag Manager or Roblox
                                         closes</span
                                     >
                                 </div>
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >On: your flags apply only while Flag Studio is open (closing it empties Roblox's settings file). Off: they stay and apply even without Flag Studio.</span
+                                    >On: your flags apply only while Bunny Fast Flag Manager is open (closing it empties Roblox's settings file). Off: they stay and apply even without Bunny Fast Flag Manager.</span
                                 >
                             </div>
 
@@ -1233,16 +1233,16 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Close to system tray</span>
-                                    <span class="settings-hint">On: the &times; button hides Flag Studio next to the clock, where it keeps your flags working. Off: &times; quits.</span>
+                                    <span class="settings-hint">On: the &times; button hides Bunny Fast Flag Manager next to the clock, where it keeps your flags working. Off: &times; quits.</span>
                                 </div>
                             </div>
                         </div>
-                        <!-- Flag Studio updates (js/updates.js) -->
+                        <!-- Bunny Fast Flag Manager updates (js/updates.js) -->
                         <div class="settings-section settings-card" data-cat="app" id="updates-card">
                             <div class="settings-section-title">Updates</div>
                             <div class="settings-row upd-row">
                                 <div class="settings-text">
-                                    <span class="settings-label">Flag Studio <span class="upd-current" id="upd-current"></span></span>
+                                    <span class="settings-label">Bunny Fast Flag Manager <span class="upd-current" id="upd-current"></span></span>
                                     <span class="settings-hint upd-status" id="upd-status" aria-live="polite">Not checked yet</span>
                                 </div>
                                 <div class="upd-actions">
@@ -1265,7 +1265,7 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Auto Update</span>
-                                    <span class="settings-hint">On: installs Flag Studio updates by itself while Roblox is closed. Off: you install them with Update now.</span>
+                                    <span class="settings-hint">On: installs Bunny Fast Flag Manager updates by itself while Roblox is closed. Off: you install them with Update now.</span>
                                 </div>
                             </div>
                         </div>
@@ -1396,13 +1396,13 @@
                                     <input
                                         type="checkbox"
                                         id="settings-auto-launch"
-                                        aria-label="Launch Roblox through Flag Studio"
+                                        aria-label="Launch Roblox through Bunny Fast Flag Manager"
                                         onchange="toggleAutoLaunch(this.checked)"
                                     />
                                     <span class="toggle-slider"></span>
                                 </label>
-                                <span class="settings-label">Launch Roblox through Flag Studio
-                                    <span class="info-tip" title="Play on the website opens Flag Studio first">?</span>
+                                <span class="settings-label">Launch Roblox through Bunny Fast Flag Manager
+                                    <span class="info-tip" title="Play on the website opens Bunny Fast Flag Manager first">?</span>
                                 </span>
                             </div>
                             <div
@@ -1413,9 +1413,9 @@
                                     line-height: 1.5;
                                 "
                             >
-                                <strong>Off</strong> (default): Flag Studio opens only when you
+                                <strong>Off</strong> (default): Bunny Fast Flag Manager opens only when you
                                 open it; clicking Play launches Roblox directly.
-                                <strong>On</strong>: clicking Play launches through Flag Studio so
+                                <strong>On</strong>: clicking Play launches through Bunny Fast Flag Manager so
                                 your flags apply automatically.
                             </div>
                         </div>
@@ -1459,7 +1459,7 @@
                             <div class="settings-row">
                                 <div class="settings-text">
                                     <span class="settings-label">Account safety</span>
-                                    <span class="settings-hint">What Flag Studio changes in Roblox, and the risk.</span>
+                                    <span class="settings-hint">What Bunny Fast Flag Manager changes in Roblox, and the risk.</span>
                                 </div>
                                 <button type="button" class="btn btn-secondary" onclick="showRiskNotice(true)">Read</button>
                             </div>
@@ -1470,7 +1470,7 @@
                             <div class="settings-row">
                                 <div class="settings-text">
                                     <span class="settings-label">Reset to default</span>
-                                    <span class="settings-hint">Resets every setting, flag, preset and cache. A backup is saved first, then Flag Studio restarts.</span>
+                                    <span class="settings-hint">Resets every setting, flag, preset and cache. A backup is saved first, then Bunny Fast Flag Manager restarts.</span>
                                 </div>
                                 <button type="button" class="btn btn-danger" id="reset-all-btn" onclick="resetToDefaults()">Reset to default</button>
                             </div>
@@ -1509,7 +1509,7 @@
                             <div class="browser-content" id="browser-content"></div>
                         </div>
                         <div class="browser-empty" id="browser-empty" style="display: none">
-                            No flags yet. Open Roblox: Flag Studio reads its flags on
+                            No flags yet. Open Roblox: Bunny Fast Flag Manager reads its flags on
                             its own while it runs.
                         </div>
                     </div>
@@ -1576,7 +1576,7 @@
                 <input type="radio" name="export-fmt" value="base64">
                 <div class="export-fmt-text">
                   <div class="export-fmt-title">Base64 (compressed)</div>
-                  <div class="export-fmt-desc">One line of text with everything, keybinds included. Best for sharing with other Flag Studio users.</div>
+                  <div class="export-fmt-desc">One line of text with everything, keybinds included. Best for sharing with other Bunny Fast Flag Manager users.</div>
                 </div>
               </label>
               <label class="export-fmt-row">

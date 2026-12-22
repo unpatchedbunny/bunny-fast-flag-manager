@@ -1,4 +1,4 @@
-// Flag Studio UI: Tab switching and Settings categories.
+// Bunny Fast Flag Manager UI: Tab switching and Settings categories.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Tab Switching ===

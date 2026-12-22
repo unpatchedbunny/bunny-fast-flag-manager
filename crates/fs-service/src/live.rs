@@ -151,7 +151,7 @@ impl Studio {
             Live::NotRunning => return LiveApply::NotRunning,
             Live::Unavailable(why) => {
                 self.console().warn(format!(
-                    "[!] Not written into the running game — {why}. Saved to Roblox's settings file; writing into the game resumes once Flag Studio has read this Roblox version."
+                    "[!] Not written into the running game — {why}. Saved to Roblox's settings file; writing into the game resumes once Bunny Fast Flag Manager has read this Roblox version."
                 ));
                 return LiveApply::Skipped;
             }

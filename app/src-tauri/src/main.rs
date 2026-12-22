@@ -46,7 +46,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
     let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
     let mut b = TrayIconBuilder::with_id("main")
-        .tooltip("Flag Studio")
+        .tooltip("Bunny Fast Flag Manager")
         .menu(&Menu::with_items(app, &[&show, &exit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
@@ -100,7 +100,7 @@ fn main() {
         .setup(|app| {
             let paths = AppPaths::from_env();
             let console = Arc::new(Console::new(Some(paths.log_file())));
-            console.info(format!("[*] Flag Studio v{} started", fs_core::APP_VERSION));
+            console.info(format!("[*] Bunny Fast Flag Manager v{} started", fs_core::APP_VERSION));
             let handle = app.handle().clone();
             let roblox = Arc::new(port::SystemRoblox::new(paths.root(), console.clone()));
             let studio = Studio::open(paths, console, roblox, Box::new(move |e| ui_event(&handle, e)));
@@ -120,7 +120,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![api])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
-            eprintln!("Flag Studio failed to start: {e}");
+            eprintln!("Bunny Fast Flag Manager failed to start: {e}");
             std::process::exit(1);
         });
 }

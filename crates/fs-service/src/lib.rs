@@ -39,7 +39,7 @@ pub trait LiveFlags: Send + Sync {
     fn fits(&self, name: &str, ty: FlagType) -> bool;
     fn read(&self, name: &str, ty: FlagType) -> Option<String>;
     fn write(&self, name: &str, ty: FlagType, value: &str) -> LiveWrite;
-    /// Whether Flag Studio wrote this flag in this client.
+    /// Whether Bunny Fast Flag Manager wrote this flag in this client.
     fn was_written(&self, _name: &str) -> bool {
         false
     }
@@ -430,7 +430,7 @@ impl Studio {
                     self.inner.state.lock().flags.iter().filter(|f| f.status.as_deref() == Some("blocked")).count();
                 if blocked > 0 {
                     self.console().warn(format!(
-                        "[!] Roblox won't load {blocked} of your flag(s) from its settings file — they work only when Flag Studio writes them into the running game (Apply while Roblox runs, or turn on Auto Apply)."
+                        "[!] Roblox won't load {blocked} of your flag(s) from its settings file — they work only when Bunny Fast Flag Manager writes them into the running game (Apply while Roblox runs, or turn on Auto Apply)."
                     ));
                 }
             }

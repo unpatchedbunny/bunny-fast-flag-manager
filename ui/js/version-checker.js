@@ -1,4 +1,4 @@
-// Flag Studio UI: Roblox version checker and Fix Roblox flow.
+// Bunny Fast Flag Manager UI: Roblox version checker and Fix Roblox flow.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Version Checker ===
@@ -79,7 +79,7 @@ async function checkVersionStatus() {
                 } else if (versionCard === "offsets_lagging") {
                     rv.className = "rbx-version match";
                     rv.title =
-                        "Roblox is up to date. Flag Studio reads its flags once it runs.";
+                        "Roblox is up to date. Bunny Fast Flag Manager reads its flags once it runs.";
                 } else if (
                     versionCard === "aligned"
                     || versionCard === "aligned_update_available"
@@ -279,7 +279,7 @@ function rvcCopyForStatus(status) {
                 detail: guids };
         case "offsets_lagging":
             return { card: card, kind: "warn",
-                title: "Roblox is up to date — open it once so Flag Studio can read its flags",
+                title: "Roblox is up to date — open it once so Bunny Fast Flag Manager can read its flags",
                 detail: guids };
         case "needs_roblox_update":
             return { card: card, kind: "warn",
@@ -337,7 +337,7 @@ async function rvcRunCheck(alive) {
     // `offsets_ready` is TRUE only once the loader knows which
     // Roblox build the current offsets were dumped against. Before
     // that, "no mismatch" is a NULL result, not a green light — so
-    // we must NOT claim "matches" yet. Older builds of Flag Studio shipped
+    // we must NOT claim "matches" yet. Older builds of Bunny Fast Flag Manager shipped
     // without this field, so fall back to the legacy behaviour (ready
     // implies verdict is real) when the key is absent.
     const offsetsReady = status

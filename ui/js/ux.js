@@ -1,4 +1,4 @@
-// Flag Studio UI: shared UX helpers — toasts + undo, dialog focus/Escape
+// Bunny Fast Flag Manager UI: shared UX helpers — toasts + undo, dialog focus/Escape
 // handling, hotkey capture, keyboard shortcuts and per-type value checks.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 

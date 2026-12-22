@@ -1,4 +1,4 @@
-// Flag Studio UI: Apply sound.
+// Bunny Fast Flag Manager UI: Apply sound.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // ===== Apply sound (A3) =====

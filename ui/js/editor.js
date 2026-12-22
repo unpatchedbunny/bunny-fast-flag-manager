@@ -1,4 +1,4 @@
-// Flag Studio UI: Editor: My Configuration list, value editor and bulk edit.
+// Bunny Fast Flag Manager UI: Editor: My Configuration list, value editor and bulk edit.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // Latest get_user_flags() rows by name: the edit box, search, bulk edit and
@@ -160,7 +160,7 @@ function configRowHtml(f) {
                   : "flag-dot";
 
     // Roblox reads only allowlisted flags from ClientAppSettings.json; the
-    // rest apply only while Flag Studio writes them into the running game.
+    // rest apply only while Bunny Fast Flag Manager writes them into the running game.
     const notAllowlisted = f.allowlisted === false;
 
     // is_known === false  -> we have a scanned cache and this name is NOT in it

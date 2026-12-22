@@ -34,4 +34,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" target/release/bundle/nsis/*-setup.exe --verify-tag --title "Flag Studio ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        run: gh release create "$GITHUB_REF_NAME" target/release/bundle/nsis/*-setup.exe --verify-tag --title "Bunny Fast Flag Manager ${GITHUB_REF_NAME#v}" --notes-file notes.md

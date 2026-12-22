@@ -12,7 +12,7 @@ const RESTORE_KEY: &str = "fps_restore_cap";
 
 #[derive(Default)]
 pub(crate) struct FpsFile {
-    /// The value Flag Studio last wrote, so it isn't taken for Roblox's own.
+    /// The value Bunny Fast Flag Manager last wrote, so it isn't taken for Roblox's own.
     last: Option<i64>,
 }
 

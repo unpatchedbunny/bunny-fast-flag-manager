@@ -1,17 +1,17 @@
-# Flag Studio
+# Bunny Fast Flag Manager
 
 A Windows app for managing Roblox Fast Flags: search every flag in your Roblox
 version, set values, save presets, and apply them to the game.
 
-> **Fork notice.** Flag Studio is a fork of
+> **Fork notice.** Bunny Fast Flag Manager is a fork of
 > [Roblox FastFlag Manager](https://github.com/4anti/Roblox-Fastflag-Manager)
 > by 4nti. Credit for the original app goes to 4nti.
 
-> **Account safety.** Flag Studio writes flags to Roblox's
+> **Account safety.** Bunny Fast Flag Manager writes flags to Roblox's
 > `ClientAppSettings.json` and, while Roblox runs, into the running game's
 > memory. Changing a running game this way may break Roblox's Terms of Use,
 > and Roblox can block flags or act on accounts. Use it at your own risk.
-> Flag Studio is not affiliated with Roblox Corporation.
+> Bunny Fast Flag Manager is not affiliated with Roblox Corporation.
 
 ## Features
 
@@ -23,13 +23,13 @@ version, set values, save presets, and apply them to the game.
   live, at restart, or is ignored. Flags that only the server sets are hidden
   until you turn off *Hide server-only*.
 - **Presets**: save, import and export flag sets.
-- **Console**: everything Flag Studio does, in one log.
+- **Console**: everything Bunny Fast Flag Manager does, in one log.
 - **FPS Unlocker**: sets the frame rate cap in Roblox's settings file, and puts
   Roblox's own value back when you turn it off. Applies the next time Roblox
   starts.
 - **Launch & Apply**: starts Roblox with your flags, and can optionally open
   when you press Play on the website.
-- **Version check**: tells you when your Roblox is behind. Flag Studio never
+- **Version check**: tells you when your Roblox is behind. Bunny Fast Flag Manager never
   downloads, installs or deletes Roblox.
 - **Updates**: checks this repository's releases, and can update itself while
   Roblox is closed.
@@ -38,7 +38,7 @@ version, set values, save presets, and apply them to the game.
 ### Limits
 
 - Since September 2025, Roblox only reads flags on its own allowlist from
-  `ClientAppSettings.json`. Flag Studio writes other flags into the running
+  `ClientAppSettings.json`. Bunny Fast Flag Manager writes other flags into the running
   game instead.
 - Some flags are read once, when Roblox starts. Changing them later has no
   visible effect.
@@ -71,7 +71,7 @@ The installer lands in `target\release\bundle\nsis\`.
 To run it while developing, with a scratch data folder instead of your real one:
 
 ```powershell
-$env:FLAG_STUDIO_HOME = "$env:TEMP\flag-studio-dev"; npm run dev
+$env:FLAG_STUDIO_HOME = "$env:TEMP\bunny-fast-flag-manager-dev"; npm run dev
 ```
 
 Tests:
@@ -92,7 +92,7 @@ such as `v1.0.0` is pushed. Notes come from [CHANGELOG.md](CHANGELOG.md).
 | `crates/fs-roblox` | Roblox install, `ClientAppSettings.json`, FPS unlocker, Play-link handler |
 | `crates/fs-dumper` | Reads every flag's name, prefix and original value from the running Roblox (read-only) |
 | `crates/fs-live` | Writes flag values into the running Roblox (or before it starts) and reads them back |
-| `crates/fs-fetch` | Checks the latest Roblox version number and downloads Flag Studio updates |
+| `crates/fs-fetch` | Checks the latest Roblox version number and downloads Bunny Fast Flag Manager updates |
 | `crates/fs-win` | Win32 calls |
 | `app/src-tauri` | The Tauri app: one `api` command router, window, events |
 | `ui/` | The interface (HTML, CSS, JavaScript) |

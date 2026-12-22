@@ -1,5 +1,5 @@
 [package]
-name = "flag-studio"
+name = "bunny-fast-flag-manager"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,7 +7,7 @@ license-file.workspace = true
 publish = false
 
 [[bin]]
-name = "flag-studio"
+name = "bunny-fast-flag-manager"
 path = "src/main.rs"
 
 [build-dependencies]

@@ -1,6 +1,6 @@
 [package]
 name = "fs-win"
-description = "Flag Studio Win32 layer: process lookup, process memory primitives, foreground window, key state and the WebView2 memory level. All `unsafe` FFI in the project lives here."
+description = "Bunny Fast Flag Manager Win32 layer: process lookup, process memory primitives, foreground window, key state and the WebView2 memory level. All `unsafe` FFI in the project lives here."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// Flag Studio UI: Flag context menu, binds and sequences.
+// Bunny Fast Flag Manager UI: Flag context menu, binds and sequences.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Context Menu & Binds ===

@@ -1,4 +1,4 @@
-//! The latest production Roblox build, for the version check. Flag Studio
+//! The latest production Roblox build, for the version check. Bunny Fast Flag Manager
 //! never downloads, installs or deletes Roblox.
 
 use std::time::Duration;

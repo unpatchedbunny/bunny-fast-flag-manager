@@ -86,7 +86,7 @@ impl Originals {
             }
             if !fresh {
                 log(
-                    "[!] Original values not locked: Flag Studio may already have changed flags in this Roblox \
+                    "[!] Original values not locked: Bunny Fast Flag Manager may already have changed flags in this Roblox \
                      session. They are read the next time this Roblox version starts.",
                     WARN,
                 );

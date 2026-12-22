@@ -1,4 +1,4 @@
-//! Auto-launch: Flag Studio opens Roblox's Play links, writes the startup
+//! Auto-launch: Bunny Fast Flag Manager opens Roblox's Play links, writes the startup
 //! flags, keeps Roblox on the current build, then starts it.
 
 use std::path::PathBuf;
@@ -17,8 +17,8 @@ use crate::port;
 
 const BACKUP: &str = "_rbx_handler_backup";
 const CONFLICT: &str =
-    "Another launcher is active and your Roblox version is fine — Flag Studio won't take over right now.";
-const WINDOW_TITLE: &str = "Flag Studio";
+    "Another launcher is active and your Roblox version is fine — Bunny Fast Flag Manager won't take over right now.";
+const WINDOW_TITLE: &str = "Bunny Fast Flag Manager";
 
 /// The real Play-link keys, or `FLAG_STUDIO_HANDLER_ROOT` (tests).
 fn handlers() -> Handlers {
@@ -77,21 +77,21 @@ pub fn set(studio: &Studio, enabled: bool) -> Value {
         return json!({"enabled": false, "state": "disabled", "message": "Reverted to launch-only mode."});
     }
     let message = match h.owner() {
-        Owner::FlagStudio => "Flag Studio is already the handler.",
+        Owner::FlagStudio => "Bunny Fast Flag Manager is already the handler.",
         Owner::ThirdParty if !fixable() => {
             studio.console().warn(format!("[!] Auto-launch: {CONFLICT}"));
             return json!({"enabled": false, "state": "conflict_no_fix", "message": CONFLICT});
         }
         _ => {
             if let Err(e) = take_over(studio, &h) {
-                studio.console().error(format!("[-] Auto-launch: couldn't register Flag Studio — {e}"));
+                studio.console().error(format!("[-] Auto-launch: couldn't register Bunny Fast Flag Manager — {e}"));
                 return json!({"enabled": false, "state": "error", "message": e});
             }
-            "Flag Studio will now handle Roblox launches."
+            "Bunny Fast Flag Manager will now handle Roblox launches."
         }
     };
     studio.put_settings(&[("auto_launch_enabled", json!(true)), ("roblox_fix_mode", json!("bootstrapper"))]);
-    studio.console().ok("[+] Auto-launch: on — Play links now start Roblox through Flag Studio");
+    studio.console().ok("[+] Auto-launch: on — Play links now start Roblox through Bunny Fast Flag Manager");
     json!({"enabled": true, "state": "enabled", "message": message})
 }
 
@@ -124,8 +124,10 @@ pub fn heal(studio: &Studio) {
         };
         if seize {
             match take_over(studio, &h) {
-                Ok(()) => studio.console().info("[*] Auto-launch: Play links point at Flag Studio again"),
-                Err(e) => studio.console().warn(format!("[!] Auto-launch: couldn't register Flag Studio — {e}")),
+                Ok(()) => studio.console().info("[*] Auto-launch: Play links point at Bunny Fast Flag Manager again"),
+                Err(e) => {
+                    studio.console().warn(format!("[!] Auto-launch: couldn't register Bunny Fast Flag Manager — {e}"))
+                }
             }
         }
     } else if owner == Owner::FlagStudio {
@@ -153,7 +155,7 @@ pub fn play(link: &str) -> i32 {
     let console = Arc::new(Console::new(Some(paths.log_file())));
     let roblox = Arc::new(port::SystemRoblox::new(paths.root(), console.clone()));
     let studio = Studio::open(paths.clone(), console.clone(), roblox.clone(), Box::new(|_| {}));
-    console.info("[*] Play link opened — starting Roblox through Flag Studio");
+    console.info("[*] Play link opened — starting Roblox through Bunny Fast Flag Manager");
     if let Some(build) = fs_fetch::roblox::latest_production() {
         roblox.set_latest(build);
     }
@@ -163,7 +165,7 @@ pub fn play(link: &str) -> i32 {
             console.error(format!("[-] Play: {e}"));
             record_error(&paths, &e);
             if cfg!(not(debug_assertions)) {
-                fs_win::error_box("Flag Studio", &e);
+                fs_win::error_box("Bunny Fast Flag Manager", &e);
             }
             return 1;
         }

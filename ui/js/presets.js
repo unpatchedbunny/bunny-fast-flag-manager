@@ -1,4 +1,4 @@
-// Flag Studio UI: Presets: grid, editor, import / apply / merge / export.
+// Bunny Fast Flag Manager UI: Presets: grid, editor, import / apply / merge / export.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Presets ===

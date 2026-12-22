@@ -1,4 +1,4 @@
-//! Launch Roblox (Launch, Kill & Relaunch, and Play links when Flag Studio
+//! Launch Roblox (Launch, Kill & Relaunch, and Play links when Bunny Fast Flag Manager
 //! opens them), optionally writing compiled flags before it runs.
 
 use std::collections::HashSet;
@@ -205,12 +205,12 @@ impl Studio {
         self.inject(false);
     }
 
-    /// A Play link opened with Flag Studio as the handler: write the startup
+    /// A Play link opened with Bunny Fast Flag Manager as the handler: write the startup
     /// flags (twice at most), then start the build with the link.
     pub fn launch_link(&self, link: &str) -> Result<u32, String> {
         if !self.write_json_now() && !self.write_json_now() {
             return Err(
-                "Flag Studio couldn't write your flags into ClientAppSettings.json, so it didn't start the game."
+                "Bunny Fast Flag Manager couldn't write your flags into ClientAppSettings.json, so it didn't start the game."
                     .into(),
             );
         }

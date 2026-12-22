@@ -1,4 +1,4 @@
-// Flag Studio UI: Range-slider fill, FPS unlocker and auto-launch toggles.
+// Bunny Fast Flag Manager UI: Range-slider fill, FPS unlocker and auto-launch toggles.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // ===== Range sliders: paint the filled part of the track =====
@@ -182,8 +182,8 @@ function toggleFpsUnlocker(enabled) {
     if (typeof refreshConfig === "function") refreshConfig();
 }
 
-// Automatic Launch: opt-in registration of Flag Studio as the Play handler.
-// Default off => Flag Studio never seizes the roblox-player:// handler on its
+// Automatic Launch: opt-in registration of Bunny Fast Flag Manager as the Play handler.
+// Default off => Bunny Fast Flag Manager never seizes the roblox-player:// handler on its
 // own. Turning it on/off registers/restores the handler immediately.
 // The backend answers {enabled, state, message}; state is one of
 // enabled | disabled | conflict_no_fix | error. On error the switch goes

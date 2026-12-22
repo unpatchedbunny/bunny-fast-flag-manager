@@ -1,7 +1,7 @@
-//! Downloads for Flag Studio.
+//! Downloads for Bunny Fast Flag Manager.
 //!
 //! - [`roblox`]: the latest production Roblox build number (check only).
-//! - [`release`]: Flag Studio's own updates from GitHub releases (size and
+//! - [`release`]: Bunny Fast Flag Manager's own updates from GitHub releases (size and
 //!   SHA-256 checked).
 //!
 //! Everything here blocks; callers run it on their own threads.
@@ -19,7 +19,7 @@ pub mod roblox;
 #[cfg(test)]
 mod tests;
 
-const USER_AGENT: &str = concat!("FlagStudio/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("BunnyFastFlagManager/", env!("CARGO_PKG_VERSION"));
 const CHUNK: usize = 1 << 16;
 
 fn agent() -> &'static ureq::Agent {

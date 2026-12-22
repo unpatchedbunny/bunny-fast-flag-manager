@@ -2,7 +2,7 @@
 //!
 //! Since 2025-09-29 the Roblox client reads only these flags from the JSON
 //! file and ignores every other one without an error. A flag outside the list
-//! applies only while Flag Studio writes it into the running client.
+//! applies only while Bunny Fast Flag Manager writes it into the running client.
 //!
 //! Source: the Roblox DevForum post "Allowlist for local client configuration
 //! via Fast Flags" (last edited 2025-10-16). Roblox matches the full key,

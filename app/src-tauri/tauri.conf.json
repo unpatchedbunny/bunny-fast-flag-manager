@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Flag Studio",
-  "mainBinaryName": "FlagStudio",
+  "productName": "Bunny Fast Flag Manager",
+  "mainBinaryName": "BunnyFastFlagManager",
   "identifier": "com.flagstudio.app",
   "build": {
     "frontendDist": "../../ui"
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Flag Studio",
+        "title": "Bunny Fast Flag Manager",
         "width": 800,
         "height": 600,
         "minWidth": 640,

@@ -1,4 +1,4 @@
-//! Win32 primitives for Flag Studio.
+//! Win32 primitives for Bunny Fast Flag Manager.
 //!
 //! This crate is the only place in the workspace with `unsafe` code. Every
 //! handle is owned by an RAII type and closed on drop; every call returns a

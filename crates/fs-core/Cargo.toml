@@ -1,6 +1,6 @@
 [package]
 name = "fs-core"
-description = "Flag Studio domain core: flag names and types, settings, user flags, presets, history, ClientAppSettings mapping. Pure Rust, no OS calls beyond the filesystem."
+description = "Bunny Fast Flag Manager domain core: flag names and types, settings, user flags, presets, history, ClientAppSettings mapping. Pure Rust, no OS calls beyond the filesystem."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

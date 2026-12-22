@@ -103,7 +103,7 @@ impl Handlers {
         Ok(Value::Object(backup))
     }
 
-    /// Hand every scheme Flag Studio owns back: to the backed-up command, or
+    /// Hand every scheme Bunny Fast Flag Manager owns back: to the backed-up command, or
     /// to `stock_exe` when there is none (or the backed-up Roblox exe is gone).
     /// A scheme someone else owns now is left alone. Returns how many changed.
     pub fn restore(&self, backup: &Value, stock_exe: Option<&Path>) -> WinResult<usize> {
@@ -144,7 +144,7 @@ impl Handlers {
     }
 
     /// Keep a copy of the replaced commands in the registry too, so it
-    /// outlives a reset of Flag Studio's settings.
+    /// outlives a reset of Bunny Fast Flag Manager's settings.
     pub fn save_backup(&self, backup: &Value) {
         for scheme in SCHEMES {
             if let Some(c) = backup.get(scheme).and_then(Value::as_str) {

@@ -1,6 +1,6 @@
 [package]
 name = "fs-roblox"
-description = "Flag Studio's Roblox integration: install discovery, ClientAppSettings.json writes, the FPS unlocker and the Roblox process."
+description = "Bunny Fast Flag Manager's Roblox integration: install discovery, ClientAppSettings.json writes, the FPS unlocker and the Roblox process."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

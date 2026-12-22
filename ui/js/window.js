@@ -1,4 +1,4 @@
-// Flag Studio UI: Window controls, resize bridge, layout persistence and sidebar/console resizing.
+// Bunny Fast Flag Manager UI: Window controls, resize bridge, layout persistence and sidebar/console resizing.
 // Classic script: shares globals with the other js/ files. Load order is defined in index.html.
 
 // === Window Controls ===

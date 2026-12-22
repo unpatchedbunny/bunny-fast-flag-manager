@@ -15,7 +15,7 @@ crates/fs-core      pure domain: names/types/validation, settings, flag file, pr
 crates/fs-roblox    install discovery, ClientAppSettings.json write/clear, FPS unlocker, process, Play-link handler
 crates/fs-dumper    reads the FFlag map from the running client (read-only) → local_offsets.json (+ hpp/json/txt exports)
 crates/fs-live      writes/reads flag values in the running client at the read's addresses; early write into a suspended start
-crates/fs-fetch     checks the latest Roblox version number; downloads Flag Studio updates from GitHub releases
+crates/fs-fetch     checks the latest Roblox version number; downloads Bunny Fast Flag Manager updates from GitHub releases
 crates/fs-win       the only `unsafe`: Toolhelp, OpenProcess, Read/WriteProcessMemory, VirtualQueryEx, HKCU registry, free disk space
 ```
 
