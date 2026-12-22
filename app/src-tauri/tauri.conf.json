@@ -34,7 +34,7 @@
     "icon": ["icons/icon.ico"],
     "resources": { "../../LICENSE": "LICENSE.txt" },
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "installerHooks": "nsis/hooks.nsh" }
     }
   }
 }

@@ -37,6 +37,27 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build
+      - name: Update from 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release download v1.1.0 -p "*-setup.exe" -D old
+          $new = "$env:LOCALAPPDATA\Bunny Fast Flag Manager\BunnyFastFlagManager.exe"
+          $old = "$env:LOCALAPPDATA\Flag Studio"
+          $menu = [Environment]::GetFolderPath("Programs")
+          $desk = [Environment]::GetFolderPath("Desktop")
+          Start-Process (Get-Item old\*.exe) "/S" -Wait
+          if (!(Test-Path "$old\FlagStudio.exe") -or !(Test-Path "$menu\Flag Studio.lnk")) { throw "1.1.0 did not install" }
+          Start-Process (Get-Item target\release\bundle\nsis\*-setup.exe) "/S", "/UPDATE" -Wait
+          foreach ($p in $new, "$menu\Bunny Fast Flag Manager.lnk", "$desk\Bunny Fast Flag Manager.lnk") {
+            if (!(Test-Path $p)) { throw "missing: $p" }
+          }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Flag Studio"
+          foreach ($p in $old, "$menu\Flag Studio.lnk", "$desk\Flag Studio.lnk", $key) {
+            if (Test-Path $p) { throw "left behind: $p" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: BunnyFastFlagManager-setup

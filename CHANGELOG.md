@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- New name, **Bunny Fast Flag Manager**, and a new icon. Your flags, presets and settings stay as they are.
+- Updating replaces the installed app and keeps its shortcuts.
+
+Changing a running game may break Roblox's Terms of Use. Use it at your own risk. The installer isn't code-signed, so Windows SmartScreen may show a warning.
+
 ## 1.1.0
 
 - **Write flags before Roblox starts** now works on the first launch after a Roblox update: Bunny Fast Flag Manager reads the new version's flags from its exe file when it hasn't seen that version run yet. Text flags and a few others still wait until Roblox runs.
