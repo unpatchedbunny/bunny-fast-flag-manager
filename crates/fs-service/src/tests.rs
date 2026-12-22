@@ -240,6 +240,40 @@ fn a_new_read_replaces_the_flag_list() {
 }
 
 #[test]
+fn a_renamed_flag_moves_to_its_new_name_on_request() {
+    let r = rig(json!({"auto_apply": false, "layout_version": 3}));
+    let s = &r.studio;
+    for (n, v) in [("FIntDev4", "7"), ("FIntBig3", "x"), ("FIntGone2", "1")] {
+        s.inner.state.lock().flags.push(fs_core::flags::UserFlag::new(n, v, "int"));
+    }
+    s.set_flag_bind("FIntDev4", "F6");
+    assert_eq!(s.get_user_flags()[0]["renamed_to"], Value::Null, "no suggestion from the built-in list");
+    let mut flags: Map<String, Value> = (0..600).map(|i| (format!("Read{i}x"), json!(0x200000 + i))).collect();
+    let mut meta: Map<String, Value> = (0..600).map(|i| (format!("Read{i}x"), json!(["FInt", "1"]))).collect();
+    for n in ["Dev5", "Big4"] {
+        flags.insert(n.into(), json!(0x300000));
+        meta.insert(n.into(), json!(["DFInt", "30"]));
+    }
+    let versions = json!({"Dev": 5, "Big": 4});
+    assert!(s.use_flag_list(&json!({"build": "version-new", "flags": flags, "meta": meta, "versions": versions})));
+    let rows = s.get_user_flags();
+    assert_eq!((&rows[0]["renamed_to"], &rows[0]["renamed_sure"]), (&json!("DFIntDev5"), &json!(true)));
+    assert_eq!(rows[1]["renamed_to"], Value::Null, "its value doesn't fit an int");
+    assert_eq!(rows[2]["renamed_to"], Value::Null);
+    assert_eq!(s.use_new_name("FIntGone2")["ok"], false);
+
+    s.inner.state.lock().flags.iter_mut().for_each(|f| f.status = Some("unavailable".into()));
+    assert_eq!(s.remove_unavailable_flags()["removed"], 2, "the renamed one is kept");
+    let res = s.use_new_name("FIntDev4");
+    assert_eq!((&res["ok"], &res["name"]), (&json!(true), &json!("DFIntDev5")));
+    let f = s.inner.state.lock().flags[0].clone();
+    assert_eq!((f.name.as_str(), f.value.as_str(), f.bind.as_str()), ("DFIntDev5", "7", "F6"));
+    assert_eq!((f.original_value.as_deref(), f.status), (Some("30"), None));
+    s.restore_history(res["undo_id"].as_str().unwrap());
+    assert_eq!(s.inner.state.lock().flags[0].name, "FIntDev4");
+}
+
+#[test]
 fn apply_writes_live_and_flags_off_puts_the_original_back() {
     let r = rig(json!({"auto_apply": false, "layout_version": 3}));
     r.roblox.live.mem.lock().insert("Fps".into(), "60".into());

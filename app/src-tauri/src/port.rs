@@ -6,8 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use fs_dumper::{Dumper, AUTO_BUDGET};
+use fs_fetch::roblox::Production;
 use fs_live::{early, Session};
 use fs_roblox::{clientapp, fps, install::Install, launch, process, PLAYER_PROCESS};
+use fs_service::fs_core::build::build_of;
 use fs_service::fs_core::console::Console;
 use fs_service::fs_core::names::{clean_flag_name, FlagType};
 use fs_service::{EarlyPlan, Live, LiveFlags, LiveWrite, LockResult, RobloxPort};
@@ -34,7 +36,7 @@ pub struct SystemRoblox {
 
 #[derive(Default)]
 struct Latest {
-    guid: Option<String>,
+    build: Option<Production>,
     at: Option<Instant>,
     busy: bool,
 }
@@ -53,9 +55,9 @@ impl SystemRoblox {
         }
     }
 
-    pub fn set_latest(&self, guid: String) {
+    pub fn set_latest(&self, build: Production) {
         let mut l = self.latest.lock();
-        (l.guid, l.at) = (Some(guid), Some(Instant::now()));
+        (l.build, l.at) = (Some(build), Some(Instant::now()));
     }
 
     /// Wait (up to `max`) for "Write flags before Roblox starts" guards to end.
@@ -70,9 +72,9 @@ impl SystemRoblox {
     /// else the newest one there is.
     fn launch_dir(&self) -> Option<PathBuf> {
         let install = self.install.as_ref()?;
-        let latest = self.latest.lock().guid.clone().or_else(fs_fetch::roblox::latest_production);
+        let latest = self.latest.lock().build.clone().or_else(fs_fetch::roblox::latest_production);
         latest
-            .map(|g| install.download_versions_root().join(g))
+            .map(|b| install.download_versions_root().join(b.guid))
             .filter(|d| d.join(PLAYER_PROCESS).is_file())
             .or_else(|| install.current_version_dir())
     }
@@ -206,17 +208,19 @@ impl RobloxPort for SystemRoblox {
     }
     fn latest_build(&self) -> Option<String> {
         let mut l = self.latest.lock();
-        let ttl = Duration::from_secs(if l.guid.is_some() { 300 } else { 30 });
+        let ttl = Duration::from_secs(if l.build.is_some() { 300 } else { 30 });
         if !l.busy && l.at.is_none_or(|t| t.elapsed() > ttl) {
             l.busy = true;
             let slot = self.latest.clone();
             std::thread::spawn(move || {
-                let guid = fs_fetch::roblox::latest_production();
+                let build = fs_fetch::roblox::latest_production();
                 let mut l = slot.lock();
-                (l.guid, l.at, l.busy) = (guid, Some(Instant::now()), false);
+                (l.build, l.at, l.busy) = (build, Some(Instant::now()), false);
             });
         }
-        l.guid.clone()
+        let latest = l.build.clone()?;
+        drop(l);
+        Some(latest.named_like(self.version_string().as_deref()))
     }
     fn read_flag_list(&self, have_build: Option<&str>) -> Option<Value> {
         if let Some(r) = self.dumper.watch_once(self.version_string()).filter(|r| r.ok) {
@@ -234,10 +238,11 @@ impl RobloxPort for SystemRoblox {
         launch::pin_production_channel();
         let cmdline = format!("\"{}\" {}", exe.display(), launch::rewrite_channel(args));
         let pre = early.and_then(|make| {
-            let build = fs_dumper::build_from_exe_path(&exe)?;
-            let Some(saved) = self.dumper.saved_for_build(&build) else {
+            let build = build_of(&exe)?;
+            let saved = self.dumper.saved_for_build(&build).or_else(|| self.dumper.read_exe(&exe, &build));
+            let Some(saved) = saved else {
                 self.console.info(format!(
-                    "[*] Write flags before Roblox starts: skipped — Flag Studio hasn't read {build} yet (it reads it once Roblox runs)"
+                    "[*] Write flags before Roblox starts: skipped — Flag Studio couldn't read {build} yet (it reads it once Roblox runs)"
                 ));
                 return None;
             };

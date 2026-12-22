@@ -185,6 +185,7 @@ pub fn dispatch(app: &AppHandle, studio: &Studio, method: &str, args: &[Value]) 
         }
         "add_flag" => studio.add_flag(&a.str(0), &a.str(1)),
         "update_flag" => studio.update_flag(&a.str(0), &a.str(1)),
+        "use_new_name" => studio.use_new_name(&a.str(0)),
         "update_flags_bulk" => studio.update_flags_bulk(&a.strings(0), &a.str(1)),
         "remove_flags" => studio.remove_flags(&a.strings(0)),
         "remove_unavailable_flags" => studio.remove_unavailable_flags(),

@@ -13,6 +13,18 @@ use crate::names::{clean_flag_name, get_flag_prefix, infer_type_from_name, FlagT
 /// A read with fewer names than this is a failed read, not a small build.
 pub const MIN_VALID_FLAGS: usize = 500;
 
+/// Highest number tried when guessing a flag's new name.
+const MAX_GUESSED: u32 = 99;
+
+/// The name a flag goes by in this build.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Renamed {
+    /// Full name.
+    pub name: String,
+    /// From Roblox's own list, not guessed from the name.
+    pub sure: bool,
+}
+
 /// How a flag's value is stored in the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -103,9 +115,11 @@ pub struct KnownFlags {
     /// Defaults and kinds whose name isn't in `names` (normally none).
     extra_defaults: HashMap<String, String>,
     extra_kinds: HashMap<String, Kind>,
-    /// Roblox build the read came from (`version-...`).
+    /// Roblox build the read came from (see [`crate::build`]).
     build: Option<String>,
     bundled: bool,
+    /// Name without its number → the number this build uses.
+    versions: HashMap<String, u32>,
 }
 
 /// Snapshot shipped with the app for when no local read exists yet.
@@ -206,6 +220,13 @@ impl KnownFlags {
             build: d.get("build").and_then(Value::as_str).map(str::to_string),
             names: full_names,
             prefix,
+            versions: d
+                .get("versions")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter_map(|(k, v)| Some((k.clone(), u32::try_from(v.as_u64()?).ok()?)))
+                .collect(),
             ..Self::default()
         };
         for (full, val) in defaults {
@@ -290,6 +311,41 @@ impl KnownFlags {
         here.chain(extra)
     }
 
+    /// What a flag this build doesn't have is called now, when Roblox only
+    /// changed the number at the end of its name (`FFlagDev4` → `FFlagDev5`).
+    /// The number comes from Roblox's own list of numbered flags, else from a
+    /// flag of the same name and type with a higher number.
+    pub fn renamed(&self, name: &str) -> Option<Renamed> {
+        if self.bundled || self.contains(name) {
+            return None;
+        }
+        let clean = clean_flag_name(name);
+        let digits = clean.len() - clean.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        if digits == clean.len() {
+            return None;
+        }
+        let ty = infer_type_from_name(name);
+        let full = |clean: String| {
+            let i = self.clean_pos(&clean)?;
+            let same = ty.is_none() || infer_type_from_name(&self.names[i]) == ty;
+            same.then(|| self.names[i].clone())
+        };
+        // `R62` may be R6's number 2 or R's number 62: the longer name first.
+        for cut in (clean.len() - digits..=clean.len()).rev() {
+            if let Some(n) = self.versions.get(&clean[..cut]) {
+                return full(format!("{}{n}", &clean[..cut])).map(|name| Renamed { name, sure: true });
+            }
+        }
+        let base = &clean[..clean.len() - digits];
+        let old = &clean[base.len()..];
+        if old.starts_with('0') || old.len() > 2 {
+            return None;
+        }
+        let from = old.parse().unwrap_or(1) + 1;
+        let n = (from..=MAX_GUESSED).rev().find(|n| self.clean_pos(&format!("{base}{n}")).is_some())?;
+        full(format!("{base}{n}")).map(|name| Renamed { name, sure: false })
+    }
+
     pub fn default_of(&self, full: &str) -> Option<&str> {
         match self.full_pos(full) {
             Some(i) => self.defaults[i].as_deref(),
@@ -361,6 +417,47 @@ mod tests {
         assert_eq!(k.type_of("DFIntTaskSchedulerTargetFps"), Some(FlagType::Int));
         assert_eq!(k.build(), Some("version-abc"));
         assert!(k.names().windows(2).all(|w| w[0] <= w[1]));
+    }
+
+    #[test]
+    fn finds_the_new_number_of_a_flag() {
+        let mut flags = serde_json::Map::new();
+        let mut meta = serde_json::Map::new();
+        for i in 0..MIN_VALID_FLAGS {
+            flags.insert(format!("Filler{i}x"), json!(i));
+            meta.insert(format!("Filler{i}x"), json!(["FFlag", "False"]));
+        }
+        for (n, p) in [
+            ("Dev5", "FFlag"),
+            ("SupportR62", "DFFlag"),
+            ("Guess3", "FFlag"),
+            ("Guess7", "FFlag"),
+            ("Rate2", "DFInt"),
+            ("Gone", "FFlag"),
+        ] {
+            flags.insert(n.into(), json!(1));
+            meta.insert(n.into(), json!([p, "x"]));
+        }
+        let dump = json!({
+            "build": "version-abc", "flags": flags, "meta": meta,
+            "versions": {"Dev": 5, "SupportR6": 2, "Missing": 9}
+        });
+        let k = KnownFlags::from_dump(&dump);
+        let r = |n: &str| k.renamed(n).map(|r| (r.name, r.sure));
+        let to = |n: &str, sure| Some((n.to_string(), sure));
+        assert_eq!(r("FFlagDev4"), to("FFlagDev5", true));
+        assert_eq!(r("FFlagDev"), to("FFlagDev5", true));
+        assert_eq!(r("Dev12"), to("FFlagDev5", true));
+        assert_eq!(r("FFlagSupportR6"), to("DFFlagSupportR62", true), "the prefix may change with it");
+        assert_eq!(r("FFlagGuess2"), to("FFlagGuess7", false));
+        assert_eq!(r("FFlagDev5"), None, "still there");
+        assert_eq!(r("FFlagGuess9"), None, "only higher numbers");
+        assert_eq!(r("FFlagRate"), None, "another type");
+        assert_eq!(r("DFIntRate"), to("DFIntRate2", false));
+        assert_eq!(r("FFlagMissing3"), None);
+        assert_eq!(r("FFlagNothing2"), None);
+        assert_eq!(r("FFlagGone2"), None);
+        assert_eq!(KnownFlags { bundled: true, ..k }.renamed("FFlagDev4"), None, "the built-in list may be old");
     }
 
     #[test]

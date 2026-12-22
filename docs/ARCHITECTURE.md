@@ -38,6 +38,23 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
   `UiEvent`; the app forwards `fs-ui` events; `bridge.js` calls the matching
   JS functions (`refreshConfig`, `refreshKillswitchUI`,
   `playApplySound`).
+- **Two flag readers, one saved list.** The read of the running client is the
+  complete one and the only one saved. For a build that has not run yet,
+  `fs-dumper/src/exe.rs` reads about 95% of the fixed-address flags from the
+  exe on disk, just so "Write flags before Roblox starts" works on the first
+  launch after an update. It is used only when its names and built-in values
+  match an earlier read (or fixed anchor values); otherwise the early write is
+  skipped. The next read of the running client takes built-in values from the
+  exe where both agree on the address, since that session was already written to.
+- **Build names.** A build is its `version-…` folder; an install in any other
+  folder is `<file version>-<link stamp>` read from the exe (`fs-core::build`).
+  Roblox's published build is compared by file version there
+  (`fs-fetch::roblox::Production::named_like`).
+- **Renamed flags.** Roblox keeps a map of numbered flags (`Name` → 5 for
+  `Name5`) right after the flag map; the read saves it as `versions`.
+  `KnownFlags::renamed` uses it, else guesses a higher number of the same
+  type (shown with a `?`). Only the user switches a flag: a new number can
+  mean a new meaning.
 - **No ads or telemetry.** `ads_enabled`/`extended_telemetry` stay in the
   defaults only so settings files round-trip.
 - **Concurrency.** One `parking_lot::Mutex` around the app state; file writes

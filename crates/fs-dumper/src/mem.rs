@@ -68,7 +68,7 @@ pub fn read_u64(m: &dyn Mem, addr: u64) -> Option<u64> {
     m.read(addr, 8, false).filter(|b| b.len() == 8).map(|b| u64_at(&b, 0))
 }
 
-fn is_flag_name(s: &str) -> bool {
+pub fn is_flag_name(s: &str) -> bool {
     let mut chars = s.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')

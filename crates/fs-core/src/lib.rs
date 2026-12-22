@@ -11,6 +11,7 @@
 //! - [`paths`]     the data folder layout
 //! - [`settings`]  settings with defaults and migration
 //! - [`flags`]     the user's flag list
+//! - [`build`]     which Roblox build an exe is
 //! - [`clientapp`] ClientAppSettings.json mapping
 //! - [`allowlist`] Roblox's JSON allowlist
 //! - [`history`]   undo snapshots
@@ -23,6 +24,7 @@
 //! - [`console`]   the in-app Console log buffer
 
 pub mod allowlist;
+pub mod build;
 pub mod clientapp;
 pub mod console;
 pub mod error;

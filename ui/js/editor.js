@@ -92,7 +92,8 @@ async function refreshConfig() {
                     f.status === "unavailable" ||
                     f.status === "json_only" ||
                     f.status === "failed";
-                if (isUnavail) {
+                // A renamed flag stays in view: it only needs its new name.
+                if (isUnavail && !f.renamed_to) {
                     unavailHtml += configRowHtml(f);
                     unavailCount++;
                 } else {
@@ -169,7 +170,20 @@ function configRowHtml(f) {
     const showUnrecognized =
         f.is_known === false ||
         (f.is_known === null && f.is_unrecognized);
-    const unrecHtml = showUnrecognized
+    // Roblox often only raises the number at the end of a flag's name;
+    // one click moves the value and binds to the new name.
+    const newName = f.renamed_to
+        ? "…" + f.renamed_to.slice(-5) // the end is what changed
+        : "";
+    const unrecHtml = f.renamed_to
+        ? `<button type="button" class="rename-badge" title="${escHtml(
+              (f.renamed_sure
+                  ? "Roblox renamed this flag to "
+                  : "Not in this Roblox version. The closest flag is ") +
+                  f.renamed_to +
+                  ". Check that your value still makes sense for it.",
+          )}" aria-label="Switch to ${escHtml(f.renamed_to)}">Use ${escHtml(newName)}${f.renamed_sure ? "" : "?"}</button>`
+        : showUnrecognized
         ? `<span class="unrecognized-badge" title="${f.is_known === false ? "Not in this Roblox version" : "Not found in the flag list"}">?</span>`
         : "";
 
@@ -224,6 +238,10 @@ function configRowHtml(f) {
     list.addEventListener("click", (e) => {
         const row = e.target.closest(".config-item");
         if (!row || !list.contains(row)) return;
+        if (e.target.closest(".rename-badge")) {
+            useNewName(row.dataset.fname);
+            return;
+        }
         selectConfigFlag(e, row.dataset.fname);
     });
     list.addEventListener("contextmenu", (e) => {
@@ -609,6 +627,25 @@ async function setSelectedEnabled(enabled) {
             { type: "success" },
         );
     }, enabled ? "Enable failed" : "Disable failed");
+}
+
+// Move a flag Roblox renamed to its new name (undo: History).
+async function useNewName(name) {
+    await runOnce("rename", async () => {
+        const r = await studioBridge.api.use_new_name(name);
+        if (!apiOk(r)) {
+            showToast("Rename failed: " + apiErr(r), { type: "error" });
+            return;
+        }
+        const i = selectedConfigFlags.indexOf(name);
+        if (i >= 0) {
+            selectedConfigFlags[i] = r.name;
+            editorSelectionVersion++;
+        }
+        await refreshConfig();
+        if (typeof refreshSidebarFlags === "function") refreshSidebarFlags();
+        showToast(`${name} is now ${r.name}`, { type: "success" });
+    }, "Rename failed");
 }
 
 async function removeFlags() {

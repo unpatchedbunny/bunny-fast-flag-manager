@@ -285,6 +285,7 @@ impl Studio {
             known.build().unwrap_or("this Roblox")
         ));
         self.inner.state.lock().known = Arc::new(known);
+        self.log_renamed();
         self.emit(UiEvent::Refresh);
         true
     }

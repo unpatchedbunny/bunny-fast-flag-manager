@@ -123,7 +123,7 @@ impl Session {
     /// Open client `pid` for writes. `dump` must be the read of the build it runs.
     pub fn attach(pid: u32, dump: &Value) -> Result<Self, String> {
         let module = fs_win::module(pid, fs_dumper::PLAYER_EXE).map_err(|e| e.to_string())?;
-        let build = fs_dumper::build_from_exe_path(&module.path).ok_or("unknown Roblox build")?;
+        let build = fs_core::build::build_of(&module.path).ok_or("unknown Roblox build")?;
         let read_build = dump.get("build").and_then(Value::as_str).unwrap_or("");
         if read_build != build {
             return Err(format!("the flag read is for {read_build}, but Roblox runs {build}"));

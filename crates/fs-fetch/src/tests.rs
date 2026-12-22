@@ -13,3 +13,14 @@ fn versions() {
 
     assert!(valid_guid("version-c1f9d027352b4852") && !valid_guid("version-") && !valid_guid("c1f9"));
 }
+
+#[test]
+fn the_published_build_matches_an_install_named_by_its_exe() {
+    let latest = Production { guid: "version-aa".into(), version: Some("0.751.0.7511602".into()) };
+    assert_eq!(latest.named_like(Some("0.751.0.7511602-440639b9")), "0.751.0.7511602-440639b9");
+    assert_eq!(latest.named_like(Some("0.751.0.7511594-1b3f138a")), "version-aa");
+    assert_eq!(latest.named_like(Some("version-aa")), "version-aa");
+    assert_eq!(latest.named_like(None), "version-aa");
+    let unknown = Production { version: None, ..latest };
+    assert_eq!(unknown.named_like(Some("0.751.0.7511602-440639b9")), "version-aa");
+}

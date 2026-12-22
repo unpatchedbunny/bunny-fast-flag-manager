@@ -6,7 +6,7 @@ use fs_core::names::{
 };
 use std::sync::Arc;
 
-use fs_core::known::KnownFlags;
+use fs_core::known::{KnownFlags, Renamed};
 use fs_core::{clientapp, history, payload, route};
 use serde_json::{json, Value};
 
@@ -52,6 +52,7 @@ impl Studio {
                 .map(|f| {
                     let is_known = known.contains(&f.name);
                     let prefix = known.prefix_of(&f.name).filter(|_| get_flag_prefix(&f.name).is_empty());
+                    let renamed = new_name(&st.flags, known, f);
                     json!({
                         "name": f.name,
                         "display_name": f.clean_name(),
@@ -61,6 +62,8 @@ impl Studio {
                         "allowlisted": clientapp::is_json_allowlisted(f, known),
                         "is_unrecognized": !is_known,
                         "is_known": is_known,
+                        "renamed_to": renamed.as_ref().map(|r| &r.name),
+                        "renamed_sure": renamed.as_ref().is_some_and(|r| r.sure),
                         "enabled": f.enabled,
                         "bind": f.bind,
                         "unapply_bind": f.unapply_bind,
@@ -159,6 +162,55 @@ impl Studio {
         self.console().info(format!("[*] Editor: {name}  {old} -> {value}"));
         self.commit();
         json!({"ok": true})
+    }
+
+    /// Editor: move a flag Roblox renamed to its new name, keeping its value,
+    /// binds and place in the list.
+    pub fn use_new_name(&self, name: &str) -> Value {
+        let known = self.known();
+        let new = {
+            let st = self.inner.state.lock();
+            let Some(f) = st.flags.iter().find(|f| f.name == name) else { return not_found(name) };
+            new_name(&st.flags, &known, f)
+        };
+        let Some(new) = new.map(|r| r.name) else {
+            return json!({"ok": false, "error": format!("No new name found for {name}")});
+        };
+        let undo = self.snapshot(&format!("Before renaming {name}"));
+        {
+            let mut st = self.inner.state.lock();
+            let Some(f) = st.flags.iter_mut().find(|f| f.name == name) else { return not_found(name) };
+            f.name.clone_from(&new);
+            if let Some(t) = known.type_of(&new) {
+                f.ty = t.as_str().into();
+            }
+            f.original_value = known.scanned_original(&new).map(str::to_string);
+            f.original_captured = false;
+            f.status = None;
+            f.live = false;
+        }
+        self.console().ok(format!("[+] {name} is now {new}"));
+        self.commit();
+        json!({"ok": true, "name": new, "undo_id": undo})
+    }
+
+    /// Say which of the user's flags Roblox renamed, after a new flag list.
+    pub(crate) fn log_renamed(&self) {
+        let known = self.known();
+        let found: Vec<String> = {
+            let st = self.inner.state.lock();
+            st.flags
+                .iter()
+                .filter_map(|f| new_name(&st.flags, &known, f).map(|r| format!("{} \u{2192} {}", f.name, r.name)))
+                .collect()
+        };
+        if !found.is_empty() {
+            self.console().warn(format!(
+                "[!] {} of your flags may have a new name in this Roblox version: {}. Switch to it in the Editor.",
+                found.len(),
+                found.join(", ")
+            ));
+        }
     }
 
     pub fn update_flags_bulk(&self, names: &[String], value: &str) -> Value {
@@ -409,10 +461,15 @@ impl Studio {
         self.inner.state.lock().flags.iter().map(|f| f.to_portable(true)).collect()
     }
 
+    /// Editor: empty the Unavailable list. Flags with a new name aren't in it.
     pub fn remove_unavailable_flags(&self) -> Value {
         let names: Vec<String> = {
             let st = self.inner.state.lock();
-            st.flags.iter().filter(|f| f.status.as_deref() == Some("unavailable")).map(|f| f.name.clone()).collect()
+            st.flags
+                .iter()
+                .filter(|f| f.status.as_deref() == Some("unavailable") && new_name(&st.flags, &st.known, f).is_none())
+                .map(|f| f.name.clone())
+                .collect()
         };
         if names.is_empty() {
             return json!({"ok": true, "removed": 0});
@@ -599,6 +656,15 @@ impl Studio {
         self.emit(UiEvent::Refresh);
         json!({"ok": true, "undo_id": undo})
     }
+}
+
+/// The flag's name in this Roblox version when Roblox renamed it, unless the
+/// user has that one too or their value doesn't fit it.
+fn new_name(flags: &[UserFlag], known: &KnownFlags, f: &UserFlag) -> Option<Renamed> {
+    let r = known.renamed(&f.name)?;
+    let clean = clean_flag_name(&r.name);
+    let taken = flags.iter().any(|o| o.clean_name() == clean);
+    (!taken && validate_typed_value(known.type_of(&r.name), &f.value).is_ok()).then_some(r)
 }
 
 /// No built-in value: Roblox only gets it from the server.

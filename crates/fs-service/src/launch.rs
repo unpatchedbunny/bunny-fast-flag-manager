@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use fs_core::clientapp;
 use fs_core::flags::UserFlag;
 use fs_core::live::{early_builtin, fits, pack, EarlyEntry};
-use fs_core::names::{clean_flag_name, is_fps_flag};
+use fs_core::names::{clean_flag_name, is_fps_flag, FlagType};
 use serde_json::{json, Value};
 
 use crate::live::{live_type, status_without_live};
@@ -36,6 +36,19 @@ pub(crate) fn early_plan(flags: &[UserFlag], fps_unlock: bool, saved: &Value) ->
             let data = pack(ty, &f.value).ok().filter(|d| d.len() == builtin.len())?;
             seen.insert(clean.to_string()).then(|| EarlyEntry { name: clean.to_string(), rva, data, builtin })
         })
+        .collect()
+}
+
+/// Enabled bool / int flags the exe of a build that never ran doesn't list.
+pub(crate) fn not_in_exe(flags: &[UserFlag], saved: &Value) -> Vec<String> {
+    if saved["source"] != "exe" {
+        return Vec::new();
+    }
+    flags
+        .iter()
+        .filter(|f| f.enabled && matches!(live_type(f), FlagType::Bool | FlagType::Int))
+        .filter(|f| saved["flags"].get(clean_flag_name(&f.name)).is_none())
+        .map(|f| f.name.clone())
         .collect()
 }
 
@@ -72,7 +85,19 @@ impl Studio {
         let known = st.known.clone();
         drop(st);
         let watch = server::early_sentinels(&known, &mut self.inner.server.lock(), &skip);
-        Some(Box::new(move |saved: &Value| (early_plan(&flags, fps, saved), sentinel_entries(&watch, saved))))
+        let me = self.clone();
+        Some(Box::new(move |saved: &Value| {
+            let missing = not_in_exe(&flags, saved);
+            if !missing.is_empty() {
+                let more = if missing.len() > 3 { format!(", +{}", missing.len() - 3) } else { String::new() };
+                me.console().info(format!(
+                    "[*] Write flags before Roblox starts: {} flag(s) aren't in this new version's exe and wait until Roblox runs ({}{more})",
+                    missing.len(),
+                    missing[..missing.len().min(3)].join(", ")
+                ));
+            }
+            (early_plan(&flags, fps, saved), sentinel_entries(&watch, saved))
+        }))
     }
 
     fn write_json_now(&self) -> bool {
@@ -199,5 +224,27 @@ impl Studio {
     pub fn has_startup_flags(&self) -> bool {
         let st = self.inner.state.lock();
         !clientapp::build_clientapp(&st.flags, &st.known, st.settings.fps_unlocker_enabled()).is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_the_flags_an_exe_read_lacks() {
+        let flags: Vec<UserFlag> = serde_json::from_value(json!([
+            {"name": "DFIntHere", "value": "5", "type": "int", "enabled": true},
+            {"name": "FFlagLuauThing", "value": "True", "type": "bool", "enabled": true},
+            {"name": "FFlagOff", "value": "True", "type": "bool", "enabled": false},
+            {"name": "FStringText", "value": "a", "type": "string", "enabled": true},
+        ]))
+        .expect("flags");
+        let mut saved = json!({"source": "exe", "flags": {"Here": 16}, "meta": {"Here": ["DFInt", "1"]}});
+        assert_eq!(not_in_exe(&flags, &saved), ["FFlagLuauThing"]);
+        let plan = early_plan(&flags, false, &saved);
+        assert_eq!((plan.len(), plan[0].rva), (1, 16));
+        saved["source"] = Value::Null;
+        assert!(not_in_exe(&flags, &saved).is_empty(), "a full read isn't reported");
     }
 }

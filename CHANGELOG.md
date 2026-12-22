@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Write flags before Roblox starts** now works on the first launch after a Roblox update: Flag Studio reads the new version's flags from its exe file when it hasn't seen that version run yet. Text flags and a few others still wait until Roblox runs.
+- **Renamed flags**: when Roblox only changes the number at the end of a flag's name (`FFlagName4` to `FFlagName5`), the Editor offers to switch your flag to the new name and keeps its value and binds. It never switches by itself.
+- Works with launchers that keep Roblox in one fixed folder, like Fishstrap's Static Directory: Flag Studio now tells the Roblox version from the exe there.
+- Built-in values stay correct when flags were written before Flag Studio first read a Roblox version.
+
 ## 1.0.0
 
 First release.

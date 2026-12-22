@@ -34,8 +34,9 @@ fn stock_exe() -> Option<PathBuf> {
 
 /// Another launcher is only replaced when it leaves Roblox out of date.
 fn fixable() -> bool {
-    let latest = fs_fetch::roblox::latest_production();
-    latest.is_some() && Install::system().and_then(|i| i.version_string()) != latest
+    let Some(latest) = fs_fetch::roblox::latest_production() else { return false };
+    let installed = Install::system().and_then(|i| i.version_string());
+    installed.as_deref() != Some(latest.named_like(installed.as_deref()).as_str())
 }
 
 fn backup(studio: &Studio, h: &Handlers) -> Value {
@@ -153,8 +154,8 @@ pub fn play(link: &str) -> i32 {
     let roblox = Arc::new(port::SystemRoblox::new(paths.root(), console.clone()));
     let studio = Studio::open(paths.clone(), console.clone(), roblox.clone(), Box::new(|_| {}));
     console.info("[*] Play link opened — starting Roblox through Flag Studio");
-    if let Some(guid) = fs_fetch::roblox::latest_production() {
-        roblox.set_latest(guid);
+    if let Some(build) = fs_fetch::roblox::latest_production() {
+        roblox.set_latest(build);
     }
     let pid = match studio.launch_link(link) {
         Ok(pid) => pid,

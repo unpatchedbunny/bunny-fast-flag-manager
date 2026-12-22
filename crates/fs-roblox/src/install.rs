@@ -136,9 +136,15 @@ impl Install {
         self.current_version_dir().and_then(|d| d.parent().map(Path::to_path_buf)).unwrap_or(stock)
     }
 
-    /// `version-...` of the current build.
+    /// The current build (see [`fs_core::build`]), else its folder's name.
     pub fn version_string(&self) -> Option<String> {
-        self.current_version_dir()?.file_name().map(|n| n.to_string_lossy().into_owned())
+        let dir = self.current_version_dir()?;
+        PLAYER_EXES
+            .iter()
+            .map(|e| dir.join(e))
+            .find(|p| p.is_file())
+            .and_then(|exe| fs_core::build::build_of(&exe))
+            .or_else(|| dir.file_name().map(|n| n.to_string_lossy().into_owned()))
     }
 
     /// The `ClientAppSettings.json` path inside a version folder.

@@ -1,7 +1,9 @@
 //! Reads Roblox's FFlag map out of the running client (read-only) and saves it
-//! as `local_offsets.json`.
+//! as `local_offsets.json`. For a build that has not run yet, `exe.rs` reads
+//! most of its flags from the exe on disk.
 //! Technique from NtReadVirtualMemory/Roblox-FFlag-Dumper, adapted by theo.
 
+mod exe;
 pub mod export;
 mod mem;
 mod originals;
@@ -13,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use fs_core::build::build_of;
 use fs_core::console::{Console, Rgb, ERROR, INFO, OK, WARN};
 use fs_core::fileio::{self, Expect, WriteOpts};
 use fs_core::names::clean_flag_name;
@@ -99,12 +102,6 @@ pub fn load_probes(path: &Path, log: &dyn Fn(&str, Rgb)) -> (Vec<Probe>, &'stati
         }
     }
     (builtin_probes(), "built-in")
-}
-
-/// `version-...` folder name of the client exe.
-pub fn build_from_exe_path(exe: &Path) -> Option<String> {
-    let folder = exe.parent()?.file_name()?.to_str()?;
-    folder.to_ascii_lowercase().starts_with("version-").then(|| folder.to_string())
 }
 
 #[derive(Debug, Clone, Default)]
@@ -236,10 +233,59 @@ impl Dumper {
         })
     }
 
+    /// The flags of a build that was never read running, from its exe on disk.
+    /// Shaped like a saved read but never saved: it has no string-backed
+    /// flags, and a saved one would pass for the full read. `None` (and a log
+    /// line) when the exe's records don't check out.
+    pub fn read_exe(&self, exe: &Path, build: &str) -> Option<Value> {
+        let t0 = Instant::now();
+        let read = exe::read(exe).and_then(|r| {
+            let why = r.vouch(self.saved().as_ref(), &exe::anchors())?;
+            Ok((r, why))
+        });
+        match read {
+            Ok((r, why)) => {
+                self.dlog(
+                    &format!(
+                        "[+] Read {} flags of {build} from its exe in {:.2}s ({why})",
+                        r.flags.len(),
+                        t0.elapsed().as_secs_f64()
+                    ),
+                    OK,
+                );
+                Some(r.to_dump(build))
+            }
+            Err(e) => {
+                self.dlog(&format!("[!] Couldn't use the flags in the exe of {build}: {e}"), WARN);
+                None
+            }
+        }
+    }
+
+    /// Take built-in values from the exe where this session may have changed
+    /// them (`locked`: only the missing ones), after checking that both reads
+    /// agree on the addresses.
+    fn fill_from_exe(&self, exe: &Path, live: &Map<String, Value>, meta: &mut Map<String, Value>, locked: bool) {
+        let read = match exe::read(exe) {
+            Ok(r) => r,
+            Err(e) => return self.dlog(&format!("[*] No built-in values from the exe: {e}"), DLOG),
+        };
+        match read.compare(live) {
+            Ok((common, _)) => {
+                let n = read.fill(live, meta, locked);
+                self.dlog(&format!("[*] The exe agrees on {common} flags; took {n} built-in values from it"), DLOG);
+            }
+            Err((common, moved)) => self.dlog(
+                &format!("[!] The exe disagrees on {moved} of {common} flag addresses - using the running client's"),
+                WARN,
+            ),
+        }
+    }
+
     /// The running client and the build it runs.
     pub fn running_build() -> Option<(u32, String)> {
         let pid = fs_win::find_pids(PLAYER_EXE).into_iter().next()?;
-        let build = fs_win::module(pid, PLAYER_EXE).ok().and_then(|m| build_from_exe_path(&m.path))?;
+        let build = fs_win::module(pid, PLAYER_EXE).ok().and_then(|m| build_of(&m.path))?;
         Some((pid, build))
     }
 
@@ -253,12 +299,9 @@ impl Dumper {
         if !self.can_retry(pid) {
             return None;
         }
-        let build = fs_win::module(pid, PLAYER_EXE)
-            .ok()
-            .and_then(|m| build_from_exe_path(&m.path))
-            .or(installed_build.clone())?;
+        let build = fs_win::module(pid, PLAYER_EXE).ok().and_then(|m| build_of(&m.path)).or(installed_build.clone())?;
         let saved = self.saved_for_build(&build);
-        if saved.as_ref().is_some_and(|s| s.get("meta").is_some() && s.get("string_flags").is_some()) {
+        if saved.as_ref().is_some_and(|s| ["meta", "string_flags", "versions"].iter().all(|k| s.get(*k).is_some())) {
             return None;
         }
         let reason = if saved.is_none() { "auto, new version" } else { "auto, older read" };
@@ -302,7 +345,7 @@ impl Dumper {
             _ => return fail("Could not locate RobloxPlayerBeta.exe in the process (blocked?).", ERROR),
         };
         let (base, image_size) = (module.base as u64, module.size as u64);
-        let build = build_from_exe_path(&module.path).or(installed_build);
+        let build = build_of(&module.path).or(installed_build);
         self.dlog(
             &format!(
                 "[*] PID {pid}, base 0x{base:X}, image 0x{image_size:X}, build {}",
@@ -349,7 +392,9 @@ impl Dumper {
             .filter(|d| build.is_some() && d.get("build").and_then(Value::as_str) == build.as_deref())
             .and_then(|d| d.get("meta"))
             .and_then(Value::as_object);
-        let (meta, originals) = self.originals.lock(build.as_deref(), pid, &found.flags, found.meta, prev_meta, &log);
+        let (mut meta, originals) =
+            self.originals.lock(build.as_deref(), pid, &found.flags, found.meta, prev_meta, &log);
+        self.fill_from_exe(&module.path, &found.flags, &mut meta, originals["locked"] == true);
         let count = found.flags.len();
         let string_count = found.string_flags.len();
         let mut dump = Map::new();
@@ -367,6 +412,7 @@ impl Dumper {
             ("string_flags", Value::Object(found.string_flags)),
             ("string_vtable", json!(found.string_vtable)),
             ("string_count", json!(string_count)),
+            ("versions", Value::Object(found.versions)),
             ("originals", originals),
             ("probe_source", json!(probe_src)),
             ("ran_at", json!(now.format("%Y-%m-%dT%H:%M:%S%:z").to_string())),

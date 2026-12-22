@@ -33,6 +33,11 @@ const MIN_STRING_VTABLE_SHARE: f64 = 0.9;
 const MIN_MAP_SIZE: u64 = 500;
 const MAX_MAP_SIZE: u64 = 500_000;
 
+/// Where in the object the flag map starts its other maps are looked for.
+const VERSIONS_SEARCH: usize = 0x400;
+const MIN_VERSIONS: u64 = 50;
+const MIN_VERSIONS_SHARE: f64 = 0.95;
+
 const FALLBACK_SCAN_START: u64 = 0x700_0000;
 const FALLBACK_SCAN_END: u64 = 0x1200_0000;
 const SCAN_CHUNK: u64 = 0x10_0000;
@@ -96,6 +101,8 @@ pub struct Found {
     pub meta: Map<String, Value>,
     pub string_flags: Map<String, Value>,
     pub string_vtable: Option<u64>,
+    /// Name without its number → the number this build uses.
+    pub versions: Map<String, Value>,
     pub map_entries: usize,
     pub probes_matched: Vec<String>,
     pub layout_from: &'static str,
@@ -375,6 +382,39 @@ fn string_flags(
     Ok((Some(vt - ctx.base), out))
 }
 
+/// Roblox's own list of numbered flags: `EnableSystrayDev` → 5 when this
+/// build's flag is `EnableSystrayDev5`. It is one of the maps kept right after
+/// the flag map; the one whose names and numbers form real flags is it.
+fn versions(ctx: &Ctx, map_ptr: u64, names: &HashMap<&str, u64>) -> Step<Map<String, Value>> {
+    let blob = ctx.m.read(map_ptr, VERSIONS_SEARCH, true).unwrap_or_default();
+    for off in (0x40..blob.len().saturating_sub(0x17)).step_by(STEP) {
+        let (head, size) = (u64_at(&blob, off + 8), u64_at(&blob, off + 0x10));
+        if u64_at(&blob, off) != MAP_MAGIC || !is_user_ptr(head) || !(MIN_VERSIONS..=MAX_MAP_SIZE).contains(&size) {
+            continue;
+        }
+        ctx.tick()?;
+        let mut out = Map::new();
+        let (mut cur, mut seen, mut real) = (read_u64(ctx.m, head).unwrap_or(0), 0u64, 0u64);
+        while cur != head && is_user_ptr(cur) && seen < size {
+            let Some(raw) = ctx.m.read(cur, 0x38, false).filter(|r| r.len() >= 0x38) else { break };
+            seen += 1;
+            if let Some(name) = read_msvc_string(ctx.m, cur + 0x10, Some(&raw[0x10..0x30])) {
+                let n = u32_at(&raw, 0x30);
+                if names.contains_key(format!("{name}{n}").as_str()) {
+                    real += 1;
+                    out.insert(name, json!(n));
+                }
+            }
+            cur = u64_at(&raw, 0);
+        }
+        if seen == size && real as f64 >= size as f64 * MIN_VERSIONS_SHARE {
+            ctx.log(&format!("[+] Read the current number of {real} numbered flags"));
+            return Ok(out);
+        }
+    }
+    Ok(Map::new())
+}
+
 /// Layout votes from the flags' own compiled defaults: under the real layout
 /// most int flags still hold the default stored right after their value pointer.
 fn layouts_from_defaults(ctx: &Ctx, nodes: &[Node]) -> Step<HashMap<Layout, u32>> {
@@ -550,6 +590,10 @@ fn try_map(ctx: &mut Ctx, map_ptr: u64, probes: &[Probe], hint: Option<Layout>) 
             Err(e) => return Err(e),
         }
     };
+    let versions = match versions(ctx, map_ptr, &by_name) {
+        Err(Abort::Timeout) => Map::new(),
+        r => r?,
+    };
     Ok(Some(Found {
         pointer: 0,
         to_flag: tf,
@@ -558,6 +602,7 @@ fn try_map(ctx: &mut Ctx, map_ptr: u64, probes: &[Probe], hint: Option<Layout>) 
         meta,
         string_flags,
         string_vtable,
+        versions,
         map_entries: nodes.len(),
         probes_matched: matched,
         layout_from: if from_defaults { "compiled defaults" } else { "probes" },
