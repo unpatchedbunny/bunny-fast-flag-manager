@@ -1,0 +1,321 @@
+/* Flag Studio UI: Editor: config list, footer, action bar and console. */
+
+/* === Main Content === */
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative; /* For layout consistency */
+}
+
+.editor-view {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+}
+.editor-view.active {
+    display: flex;
+}
+
+/* Config Panel */
+.config-panel {
+    flex: 1;
+    display: flex; /* Always flex inside editor-view */
+    flex-direction: column;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+}
+.config-header {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    gap: 10px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+}
+.config-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-family: var(--font-display);
+}
+.config-count {
+    font-size: 11px;
+    color: var(--text-dark);
+    background: var(--bg-card);
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.config-actions-top {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+}
+.config-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+    /* Keep the scrollbar clear of the fixed 6px window-edge
+       resizer (which otherwise steals the drag → resize instead
+       of scroll when the right ad-rail is hidden and this panel
+       reaches the window edge). */
+    margin-right: 10px;
+}
+.config-empty {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-dark);
+    font-size: 13px;
+}
+.config-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    /* 1px border all round (transparent until selected) + this padding
+       keeps the row exactly where the old 2px left border had it. */
+    padding: 7px 15px 7px 17px;
+    margin: 2px 8px;
+    border-radius: var(--radius);
+    gap: 12px;
+    cursor: pointer;
+    transition: var(--transition);
+    border: 1px solid transparent;
+    /* Perf: skip layout/paint of off-screen rows so opening the
+       Editor tab doesn't have to render the whole (large) flag list
+       at once. ~4x faster tab-open on big presets; the intrinsic
+       size keeps the scrollbar accurate for unrendered rows. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 54px;
+}
+.config-item:hover {
+    background: var(--bg-hover);
+}
+.config-item.editing-flag {
+    background: rgba(0, 0, 0, 0.4);
+    border-color: var(--border-light);
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+    opacity: 0.9;
+    transform: scale(0.995);
+}
+/* Selected: flat tint + hairline border + a short accent bar, no glow.
+   Tints use --accent-rgb so Light Mode gets the black version. */
+.config-item.selected {
+    background: rgba(var(--accent-rgb), 0.06);
+    border-color: rgba(var(--accent-rgb), 0.14);
+}
+.config-item.selected:hover {
+    background: rgba(var(--accent-rgb), 0.09);
+}
+.config-item.selected::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    width: 2px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 2px;
+    background: var(--accent);
+}
+.config-item.selected .flag-type {
+    color: var(--text-dim);
+    background: rgba(var(--accent-rgb), 0.07);
+}
+.config-item .flag-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dark);
+    flex-shrink: 0;
+}
+.config-item .flag-dot.success {
+    background: var(--on);
+    box-shadow: 0 0 8px rgba(var(--on-rgb), 0.45);
+}
+.config-item .flag-dot.error {
+    background: var(--error);
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.4);
+}
+.config-item .flag-dot.json-only {
+    background: var(--warning);
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
+}
+/* Saved to JSON, but Roblox ignores it there (not allowlisted). */
+.config-item .flag-dot.blocked {
+    background: transparent;
+    border: 1.5px solid var(--warning);
+    box-sizing: border-box;
+}
+.config-item .flag-name {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.config-item .flag-value {
+    font-size: 12px;
+    color: var(--accent-dim);
+    font-family: var(--font-mono);
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.config-item .flag-type {
+    font-size: 10px;
+    color: var(--text-dark);
+    background: rgba(0, 0, 0, 0.25);
+    padding: 1px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+}
+.unrecognized-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(251, 191, 36, 0.15);
+    color: var(--warning);
+    font-size: 10px;
+    font-weight: bold;
+    margin-left: 6px;
+    cursor: help;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    flex-shrink: 0;
+}
+/* FPS-cap flags greyed while the FPS Unlocker is on (they're skipped). */
+.config-item.fps-locked .flag-name,
+.config-item.fps-locked .flag-value,
+.config-item.fps-locked .flag-type {
+    opacity: 0.5;
+}
+.bind-badge {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(var(--accent-rgb), 0.1);
+    border: 1px dashed rgba(var(--accent-rgb), 0.4);
+    color: var(--accent);
+    font-size: 9px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+}
+
+/* Config Footer */
+.config-footer {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 6px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+}
+.config-footer input {
+    flex: 1;
+    max-width: 200px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 5px 8px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: var(--font-ui);
+    outline: none;
+}
+.config-footer input:focus {
+    border-color: var(--accent-dim);
+}
+
+/* === Action Bar === */
+.action-bar {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 6px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+}
+.spacer {
+    flex: 1;
+}
+
+/* === Console tab: the output fills the view === */
+.console-view {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+.console-view.active {
+    display: flex;
+}
+.console-header {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    gap: 10px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    user-select: none;
+}
+.console-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+}
+.console-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+}
+.console-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 16px;
+    /* Same reason as .config-list: keep the scrollbar off the
+       fixed window-edge resizer so dragging it scrolls, not
+       resizes. */
+    margin-right: 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: var(--bg-base);
+    line-height: 1.7;
+    user-select: text;
+}
+.log-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.log-line .timestamp {
+    color: var(--text-dark);
+}
+.log-line.success {
+    color: var(--success);
+}
+.log-line.error {
+    color: var(--error);
+}
+.log-line.warning {
+    color: var(--warning);
+}
+.log-line.info {
+    color: var(--accent);
+}
+.log-line.default {
+    color: var(--text-dim);
+}

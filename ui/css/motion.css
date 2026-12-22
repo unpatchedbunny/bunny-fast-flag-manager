@@ -1,0 +1,441 @@
+/* Flag Studio UI: motion layer. Shared timing, and the small animations that
+   make the app feel smooth: tab and panel entrances, dialog and menu pop-ins,
+   toast stacking, toggle springs, collapsing panes and loading feedback.
+   Exit animations and the tab underline are driven by js/motion.js.
+   Uses only the theme variables; with Windows "Show animations" off
+   (prefers-reduced-motion) every duration here drops to zero. */
+
+/* === Timing tokens === */
+:root {
+    --ux-ease-out: cubic-bezier(0.16, 1, 0.3, 1);    /* quick start, soft landing */
+    --ux-ease-in: cubic-bezier(0.4, 0, 1, 1);        /* exits speed up as they leave */
+    --ux-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* a touch of overshoot */
+    --ux-dur-1: 120ms;  /* presses, exits */
+    --ux-dur-2: 180ms;  /* fades, hovers, menus */
+    --ux-dur-3: 260ms;  /* dialogs, views, switches */
+    --ux-dur-4: 380ms;  /* content settling in, panes */
+    --ux-stagger: 35ms; /* gap between items of a list entrance */
+}
+
+/* === Keyframes === */
+/* Older rules (presets panel, modals) name fadeIn but it was never defined. */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+/* Entrances only give a start frame: they land on the element's own style,
+   so hover/active transforms keep working once they finish. */
+@keyframes ux-fade-in {
+    from { opacity: 0; }
+}
+@keyframes ux-rise {
+    from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes ux-rise-sm {
+    from { opacity: 0; transform: translateY(4px); }
+}
+@keyframes ux-dialog-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+}
+@keyframes ux-menu-in {
+    from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes ux-settle {
+    from { transform: translateY(8px) scale(0.992); }
+}
+@keyframes ux-log-in {
+    from { opacity: 0; }
+}
+@keyframes ux-dot-pop {
+    0% { transform: scale(0.5); }
+    60% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+}
+@keyframes ux-sheen {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+@keyframes ux-applied {
+    0% {
+        outline: 2px solid rgba(var(--on-rgb), 0.75);
+        outline-offset: 0;
+        transform: scale(1);
+    }
+    35% { transform: scale(1.03); }
+    100% {
+        outline: 2px solid rgba(var(--on-rgb), 0);
+        outline-offset: 8px;
+        transform: scale(1);
+    }
+}
+
+/* === Tabs: the view fades in and its content rises into place === */
+/* Opacity only on the views themselves: a transform there would re-anchor
+   the fixed-position menus they contain (Browser copy menu) while it ran. */
+#editor-view,
+.console-view.active,
+.settings-panel.active,
+.presets-panel.active,
+.browser-panel.active {
+    animation: ux-fade-in var(--ux-dur-3) var(--ux-ease-out) backwards;
+}
+#editor-view > *,
+.console-view.active > *,
+.settings-panel.active > *,
+.browser-panel.active > :not(.browser-copy-menu) {
+    animation: ux-rise var(--ux-dur-4) var(--ux-ease-out) backwards;
+}
+/* Settings cards follow one another (only the visible ones count,
+   so switching category restarts the cascade from the top). */
+#settings-view > .settings-section:nth-child(2 of .settings-section:not(.cat-hidden)) {
+    animation-delay: calc(var(--ux-stagger) * 1);
+}
+#settings-view > .settings-section:nth-child(3 of .settings-section:not(.cat-hidden)) {
+    animation-delay: calc(var(--ux-stagger) * 2);
+}
+#settings-view > .settings-section:nth-child(4 of .settings-section:not(.cat-hidden)) {
+    animation-delay: calc(var(--ux-stagger) * 3);
+}
+#settings-view > .settings-section:nth-child(5 of .settings-section:not(.cat-hidden)) {
+    animation-delay: calc(var(--ux-stagger) * 4);
+}
+#settings-view > .settings-section:nth-child(n + 6 of .settings-section:not(.cat-hidden)) {
+    animation-delay: calc(var(--ux-stagger) * 5);
+}
+
+/* Preset cards cascade in when the tab opens. js/motion.js sets .ux-stagger
+   for that moment only, so rebuilding the grid later (rename, colour, delete)
+   doesn't replay it. */
+#presets-grid.ux-stagger > .preset-card {
+    animation: ux-rise var(--ux-dur-4) var(--ux-ease-out) backwards;
+}
+#presets-grid.ux-stagger > .preset-card:nth-child(2) { animation-delay: calc(var(--ux-stagger) * 1); }
+#presets-grid.ux-stagger > .preset-card:nth-child(3) { animation-delay: calc(var(--ux-stagger) * 2); }
+#presets-grid.ux-stagger > .preset-card:nth-child(4) { animation-delay: calc(var(--ux-stagger) * 3); }
+#presets-grid.ux-stagger > .preset-card:nth-child(5) { animation-delay: calc(var(--ux-stagger) * 4); }
+#presets-grid.ux-stagger > .preset-card:nth-child(6) { animation-delay: calc(var(--ux-stagger) * 5); }
+#presets-grid.ux-stagger > .preset-card:nth-child(7) { animation-delay: calc(var(--ux-stagger) * 6); }
+#presets-grid.ux-stagger > .preset-card:nth-child(8) { animation-delay: calc(var(--ux-stagger) * 7); }
+#presets-grid.ux-stagger > .preset-card:nth-child(n + 9) { animation-delay: calc(var(--ux-stagger) * 8); }
+
+/* One underline slides between tabs (js/motion.js); each tab's own bottom
+   border is hidden while it is there. */
+.tab-bar {
+    position: relative;
+}
+.ux-tab-ink {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        transform var(--ux-dur-3) var(--ux-ease-out),
+        width var(--ux-dur-3) var(--ux-ease-out),
+        opacity var(--ux-dur-2) ease;
+}
+.tab-bar.ux-has-ink .tab-btn.active {
+    border-bottom-color: transparent;
+}
+.tab-btn .tab-dot {
+    transition:
+        background-color var(--ux-dur-2) ease,
+        box-shadow var(--ux-dur-3) var(--ux-ease-out);
+}
+.tab-btn.active .tab-dot {
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* === Dialogs: the backdrop fades, the card rises and settles === */
+.history-modal,
+.confirm-modal,
+.input-modal,
+.preview-modal,
+.export-modal,
+.merge-modal {
+    animation: ux-fade-in var(--ux-dur-2) ease-out backwards;
+}
+.history-content,
+.confirm-content,
+.input-modal-content,
+.preview-content,
+.export-content,
+.merge-content {
+    animation: ux-dialog-in var(--ux-dur-3) var(--ux-ease-out) backwards;
+}
+.history-item {
+    animation: ux-rise-sm var(--ux-dur-4) var(--ux-ease-out) backwards;
+}
+.history-item:nth-child(2) { animation-delay: calc(var(--ux-stagger) * 1); }
+.history-item:nth-child(3) { animation-delay: calc(var(--ux-stagger) * 2); }
+.history-item:nth-child(4) { animation-delay: calc(var(--ux-stagger) * 3); }
+.history-item:nth-child(5) { animation-delay: calc(var(--ux-stagger) * 4); }
+.history-item:nth-child(n + 6) { animation-delay: calc(var(--ux-stagger) * 5); }
+
+/* === Menus grow out of the point that was clicked (--ux-origin) === */
+#context-menu.visible,
+.preset-menu,
+.browser-copy-menu.visible {
+    transform-origin: var(--ux-origin, 0 0);
+    animation: ux-menu-in var(--ux-dur-2) var(--ux-ease-out) backwards;
+}
+
+/* Dropdown lists (styled in forms.css) drop out of their box and fold back;
+   the chevron turns with them. */
+@supports (appearance: base-select) {
+    select::picker-icon {
+        transition: rotate var(--ux-dur-2) var(--ux-ease-out),
+            background-color 0.15s ease;
+    }
+    select::picker(select) {
+        opacity: 0;
+        translate: 0 -4px;
+        transition: opacity var(--ux-dur-1) var(--ux-ease-in),
+            translate var(--ux-dur-1) var(--ux-ease-in),
+            overlay var(--ux-dur-1) allow-discrete,
+            display var(--ux-dur-1) allow-discrete;
+    }
+    select::picker(select):popover-open {
+        opacity: 1;
+        translate: 0 0;
+        transition-duration: var(--ux-dur-2);
+        transition-timing-function: var(--ux-ease-out);
+    }
+    @starting-style {
+        select::picker(select):popover-open {
+            opacity: 0;
+            translate: 0 -4px;
+        }
+    }
+}
+
+/* The fading copy js/motion.js leaves behind when a dialog or menu closes:
+   never interactive, never replaying the copied entrance. */
+.ux-ghost,
+.ux-ghost * {
+    pointer-events: none !important;
+    animation: none !important;
+    transition: none !important;
+}
+
+/* === Toasts: rise in, slide out (js/motion.js also eases the stack's height) === */
+.toast {
+    transform: translateY(10px) scale(0.98);
+    transition:
+        opacity var(--ux-dur-2) ease,
+        transform var(--ux-dur-3) var(--ux-ease-out);
+}
+.toast.hide {
+    transform: translateX(16px);
+    pointer-events: none;
+    transition:
+        opacity var(--ux-dur-2) var(--ux-ease-in),
+        transform var(--ux-dur-2) var(--ux-ease-in);
+}
+
+/* === Toggle switch: springy knob that stretches while pressed === */
+.toggle-slider::before {
+    transition:
+        transform var(--ux-dur-3) var(--ux-ease-spring),
+        width var(--ux-dur-2) var(--ux-ease-out),
+        background-color var(--ux-dur-2) ease;
+}
+.toggle:active input:not(:disabled) + .toggle-slider::before {
+    width: 18px;
+}
+.toggle:active input:not(:disabled):checked + .toggle-slider::before {
+    transform: translateX(12px);
+}
+
+/* === Presses: quick to go down, eased on the way back === */
+.btn:active:not(:disabled) {
+    transition-duration: 60ms;
+}
+.flags-pill {
+    transition:
+        background-color 0.15s,
+        border-color 0.15s,
+        color 0.15s,
+        box-shadow 0.15s,
+        transform var(--ux-dur-2) var(--ux-ease-out);
+}
+.flags-pill:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: 60ms;
+}
+.flags-pill.on .flags-pill-dot {
+    animation: ux-dot-pop var(--ux-dur-4) var(--ux-ease-spring);
+}
+
+/* Hover/focus changes ease (zero specificity: any
+   transition a component already declares still wins). */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea) {
+    transition:
+        border-color var(--ux-dur-2) ease,
+        box-shadow var(--ux-dur-2) ease,
+        background-color var(--ux-dur-2) ease;
+}
+:where(.bcm-item, .b-copy, .b-reset, .browser-row, .toast-close, .toast-action,
+       .btn-icon, .btn-inline-remove, .cm-copy-btn, .info-tip, .rvc-dl-cancel,
+       .unavailable-group summary) {
+    transition:
+        color var(--ux-dur-2) ease,
+        background-color var(--ux-dur-2) ease,
+        border-color var(--ux-dur-2) ease;
+}
+
+/* === Collapsing panes: eased only around a toggle (js/motion.js adds
+   .ux-layout-anim), so dragging a splitter stays 1:1 with the pointer === */
+.sidebar.ux-layout-anim {
+    overflow: hidden;
+    transition: width var(--ux-dur-4) var(--ux-ease-out);
+}
+
+/* New console lines fade in once (js/motion.js drops .log-new afterwards). */
+.log-line.log-new {
+    animation: ux-log-in var(--ux-dur-3) ease-out backwards;
+}
+
+/* === Live feedback === */
+/* Connected to Roblox: a soft ring breathes out of the status dot. */
+.status-dot {
+    position: relative;
+}
+.status-dot.connected::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--on);
+    pointer-events: none;
+    transform: scale(calc(1 + 1.8 * var(--ring, 0)));
+    opacity: calc(0.45 * (1 - var(--ring, 0)));
+}
+
+/* Version dots breathe; --pulse and --ring come from js/pulse.js. */
+.vc-dot.up-to-date,
+.rbx-version.match .rbx-version-dot {
+    --pulse-c: var(--success);
+}
+.rbx-version.mismatch .rbx-version-dot {
+    --pulse-c: var(--warning);
+}
+.vc-dot.up-to-date,
+.rbx-version.match .rbx-version-dot,
+.rbx-version.mismatch .rbx-version-dot {
+    opacity: calc(0.6 + 0.4 * var(--pulse, 1));
+    box-shadow: 0 0 calc(2px + 6px * var(--pulse, 1)) var(--pulse-c);
+}
+
+/* Window in the background: short-lived loops wait too. */
+html.idle .btn-inline.listening,
+html.idle #inject-btn:disabled::after,
+html.idle #loading-bar::after,
+html.idle .browser-live-state.busy .b-chip-dot,
+html.idle .rvc-refresh-ico,
+html.idle .rvc-spinner,
+html.idle .rvc-ico {
+    animation-play-state: paused !important;
+}
+/* Apply Flags: a sheen sweeps across while applying, a ring when it lands. */
+#inject-btn {
+    position: relative;
+    overflow: hidden;
+}
+#inject-btn:disabled::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        100deg,
+        transparent 25%,
+        color-mix(in srgb, var(--btn-ink) 22%, transparent) 50%,
+        transparent 75%
+    );
+    pointer-events: none;
+    animation: ux-sheen 1.3s ease-in-out infinite;
+}
+#inject-btn.ux-applied {
+    animation: ux-applied 0.7s var(--ux-ease-out);
+}
+
+/* === Loading screen === */
+#loading-bar {
+    overflow: hidden;
+}
+#loading-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--btn-ink) 35%, transparent),
+        transparent
+    );
+    animation: ux-sheen 1.1s ease-in-out infinite;
+}
+/* As the loader fades, the app settles into place under it. */
+#app-root.ux-revealed .app-container {
+    animation: ux-settle 0.7s var(--ux-ease-out) backwards;
+}
+
+/* === Light Mode switch: the new palette spreads from the toggle
+   (js/motion.js drives the reveal on the view-transition snapshot) === */
+:root.ux-theme-swap::view-transition-old(root),
+:root.ux-theme-swap::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* === Smoother frames: a backdrop blur behind an opaque fill can't be seen,
+   but it costs an extra GPU pass every time the surface moves or repaints
+   (menus and cards animate now, the sticky Settings bar repaints on scroll).
+   Translucent overlays keep theirs. === */
+.sidebar,
+.sidebar-toggle-btn,
+.settings-pills,
+.preset-card,
+.preset-settings-btn,
+.preset-menu,
+#context-menu,
+.input-modal-content {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* === Reduced motion: everything above becomes an instant change === */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --ux-dur-1: 0s;
+        --ux-dur-2: 0s;
+        --ux-dur-3: 0s;
+        --ux-dur-4: 0s;
+        --ux-stagger: 0s;
+    }
+    .status-dot.connected::after,
+    #inject-btn:disabled::after,
+    #loading-bar::after {
+        display: none;
+    }
+    #inject-btn.ux-applied,
+    #app-root.ux-revealed .app-container {
+        animation: none;
+    }
+}
+
+/* App chrome isn't text: a drag or double-click shouldn't highlight labels.
+   Fields and the console stay selectable. */
+body {
+    user-select: none;
+}
+input,
+textarea,
+[contenteditable],
+#console-output {
+    user-select: text;
+}

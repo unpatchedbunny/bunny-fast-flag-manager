@@ -1,0 +1,18 @@
+[package]
+name = "fs-live"
+description = "Flag Studio live writer: puts flag values into the running Roblox client at the addresses the local read found, and reads them back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+fs-core.workspace = true
+fs-win.workspace = true
+fs-dumper.workspace = true
+serde_json.workspace = true
+parking_lot.workspace = true
+
+[lints]
+workspace = true

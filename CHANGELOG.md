@@ -1,0 +1,17 @@
+# Changelog
+
+## 1.0.0
+
+First release.
+
+- **Editor**: flag list with on/off per flag, key binds, values to cycle through, undo, and one Flags on/off switch.
+- **Browser**: every flag in your Roblox version with its built-in, server and current value. Flags that only the server sets are hidden by default.
+- **Presets**, import and export.
+- **FPS Unlocker**: sets the frame rate cap in Roblox's settings file and restores Roblox's own value when turned off.
+- **Launch & Apply**, and optional launch when you press Play on the website.
+- **Roblox version check**: check only. Flag Studio never downloads, installs or deletes Roblox.
+- **Updates** from GitHub releases, checked by size and SHA-256.
+
+Flag Studio is a fork of [Roblox FastFlag Manager](https://github.com/4anti/Roblox-Fastflag-Manager) by 4nti. Noncommercial use only.
+
+Changing a running game may break Roblox's Terms of Use. Use it at your own risk. The installer isn't code-signed, so Windows SmartScreen may show a warning.

@@ -1,0 +1,1849 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Flag Studio</title>
+        <link rel="stylesheet" href="css/base.css" />
+        <link rel="stylesheet" href="css/titlebar.css" />
+        <link rel="stylesheet" href="css/layout.css" />
+        <link rel="stylesheet" href="css/presets.css" />
+        <link rel="stylesheet" href="css/editor.css" />
+        <link rel="stylesheet" href="css/controls.css" />
+        <link rel="stylesheet" href="css/modals.css" />
+        <link rel="stylesheet" href="css/panels.css" />
+        <link rel="stylesheet" href="css/forms.css" />
+        <link rel="stylesheet" href="css/tabbar.css" />
+        <link rel="stylesheet" href="css/workflow.css" />
+        <link rel="stylesheet" href="css/menus.css" />
+        <link rel="stylesheet" href="css/dialogs.css" />
+        <link rel="stylesheet" href="css/responsive.css" />
+        <link rel="stylesheet" href="css/ux.css" />
+        <link rel="stylesheet" href="css/motion.css" />
+        <link rel="stylesheet" href="css/theme.css" />
+        <link rel="stylesheet" href="css/loading.css" />
+        <script src="Sortable.min.js"></script>
+    </head>
+    <body style="background: var(--bg-base)">
+        <!-- Apply the last-used theme to <body> BEFORE the loading screen paints
+             so the splash matches the user's Light Mode. Best-effort: any error just
+             leaves the dark splash. Light Mode is re-applied later from
+             backend settings via loadSettings(). -->
+        <script src="js/boot-theme.js"></script>
+        <!-- Loading Screen -->
+        <div
+            id="loading-screen"
+            style="
+                position: fixed;
+                inset: 0;
+                background: var(--bg-base);
+                z-index: 99999;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 20px;
+            "
+        >
+            <div
+                class="loader-logo"
+                style="
+                    width: 60px;
+                    height: 60px;
+                    background: var(--accent);
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 28px;
+                    font-weight: 900;
+                    color: var(--btn-ink);
+                    box-shadow: 0 0 30px var(--accent-glow);
+                    animation: pulseLogo 1.5s infinite alternate;
+                "
+            >
+                FS
+            </div>
+            <div
+                style="
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 8px;
+                "
+            >
+                <div
+                    id="loading-text"
+                    style="
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: var(--text);
+                        letter-spacing: 1px;
+                        text-transform: uppercase;
+                    "
+                >
+                    Starting Flag Studio
+                </div>
+                <div
+                    id="loading-subtext"
+                    style="font-size: 11px; color: var(--text-dim)"
+                >
+                    Loading your flags…
+                </div>
+            </div>
+            <div
+                style="
+                    width: 200px;
+                    height: 4px;
+                    background: var(--border);
+                    border-radius: 2px;
+                    overflow: hidden;
+                    position: relative;
+                "
+            >
+                <div
+                    id="loading-bar"
+                    style="
+                        position: absolute;
+                        top: 0;
+                        left: 0;
+                        height: 100%;
+                        width: 0%;
+                        background: var(--accent);
+                        box-shadow: 0 0 10px var(--accent);
+                        transition: width 0.3s ease;
+                    "
+                ></div>
+            </div>
+        </div>
+
+        <!-- Main App Wrapper (Hidden during load) -->
+        <div
+            id="app-root"
+            style="
+                opacity: 0;
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+                width: 100vw;
+                transition: opacity 0.8s ease-in-out;
+            "
+        >
+            <!-- Context Menu & Catcher -->
+            <div
+                id="cm-click-catcher"
+                onmousedown="closeContextMenu()"
+                oncontextmenu="
+                    closeContextMenu();
+                    return false;
+                "
+            ></div>
+            <div id="context-menu"></div>
+            <div id="preset-cm" class="preset-menu"></div>
+
+            <!-- Title Bar -->
+            <div class="titlebar bridge-drag-region">
+                <div class="titlebar-brand">
+                    <div class="titlebar-icon">FS</div>
+                    <span class="titlebar-title">Flag Studio</span>
+
+                    <div class="version-checker" id="version-checker">
+                        <div class="vc-dot" id="vc-dot"></div>
+                        <span class="vc-text" id="vc-text"
+                            >Checking for updates<span id="vc-dots"
+                                >..</span
+                            ></span
+                        >
+                    </div>
+                    <!-- Flags off: small red status; click turns flags back on. -->
+                    <button
+                        type="button"
+                        class="flags-off-chip"
+                        id="flags-off-chip"
+                        hidden
+                        title="Click to turn flags on"
+                        onclick="toggleKillswitchSetting(false)"
+                    >
+                        <span class="flags-off-dot" aria-hidden="true"></span>Flags off
+                    </button>
+                </div>
+                <div class="titlebar-spacer"></div>
+                <div class="titlebar-controls">
+                    <button
+                        class="titlebar-btn minimize"
+                        onclick="minimizeWindow()"
+                        title="Minimize"
+                    ></button>
+                    <button
+                        class="titlebar-btn maximize"
+                        id="maximize-btn"
+                        onclick="toggleMaximize()"
+                        title="Maximize"
+                    ></button>
+                    <button
+                        class="titlebar-btn close"
+                        onclick="closeWindow()"
+                        title="Close"
+                        style="border-top-right-radius: 8px"
+                    ></button>
+                </div>
+            </div>
+
+            <!-- App Container -->
+            <div class="app-container">
+                <!-- Sidebar -->
+                <div class="sidebar">
+                    <div class="sidebar-search">
+                        <input
+                            type="text"
+                            id="search-input"
+                            placeholder="Search flags..."
+                            aria-label="Search available flags"
+                            oninput="onSearch(this.value)"
+                        />
+                    </div>
+
+                    <div class="sidebar-section-label" id="sidebar-list-label">Available Flags</div>
+                    <div class="sidebar-list" id="sidebar-list" aria-labelledby="sidebar-list-label">
+                        <div class="sidebar-hint">Loading flags...</div>
+                    </div>
+
+                    <div class="sidebar-add">
+                        <input
+                            type="text"
+                            id="add-value"
+                            placeholder="Value..."
+                            aria-label="Value for the flag to add"
+                            disabled
+                        />
+                        <select
+                            id="add-value-bool"
+                            aria-label="Value for the flag to add"
+                            style="display: none; flex: 1; min-width: 0;"
+                        >
+                            <option value="true">True</option>
+                            <option value="false">False</option>
+                        </select>
+                        <button
+                            class="btn btn-subtle"
+                            id="add-btn"
+                            onclick="addFlag()"
+                            disabled
+                        >
+                            + Add
+                        </button>
+                    </div>
+
+                    <!-- Status -->
+                    <div class="sidebar-status">
+                        <div class="status-row">
+                            <div class="status-dot" id="status-dot"></div>
+                            <span class="status-label" id="status-label"
+                                >Roblox not running</span
+                            >
+                        </div>
+                        <div class="status-info" id="status-info"></div>
+                    </div>
+                </div>
+
+                <div class="resizer-v" id="sidebar-resizer"></div>
+
+                <!-- Main Content -->
+                <div class="main-content" id="main-content">
+                    <!-- Tab Bar -->
+                    <div class="tab-bar">
+                        <button
+                            class="sidebar-toggle-btn"
+                            id="sidebar-toggle"
+                            onclick="toggleSidebar()"
+                            title="Toggle sidebar"
+                        >
+                            &#x276E;
+                        </button>
+                        <button class="tab-btn active" id="editor-tab-btn" onclick="switchTab('editor')">
+                            <span class="tab-dot"></span> Editor
+                        </button>
+                        <button class="tab-btn" id="browser-tab-btn" onclick="switchTab('browser')">
+                            <span class="tab-dot"></span> Browser
+                        </button>
+                        <button class="tab-btn" id="presets-tab-btn" onclick="switchTab('presets')">
+                            <span class="tab-dot-wrap"><span class="tab-dot"></span><span class="tab-ping" id="presets-ping">1</span></span> Presets
+                        </button>
+                        <button class="tab-btn" id="console-tab-btn" onclick="switchTab('console')">
+                            <span class="tab-dot-wrap"><span class="tab-dot"></span><span class="tab-ping" id="console-ping" title="New errors">1</span></span> Console
+                        </button>
+                        <button class="tab-btn" id="settings-tab-btn" onclick="switchTab('settings')">
+                            <span class="tab-dot-wrap"><span class="tab-dot"></span><span class="tab-ping tab-ping-warn" id="settings-ping">1</span></span> Settings
+                        </button>
+                        <div
+                            class="rbx-version"
+                            id="rbx-version"
+                            role="button"
+                            tabindex="0"
+                            aria-label="Roblox version - open Settings, Roblox"
+                            onclick="switchTab('settings'); showSettingsCat('roblox')"
+                            title="Roblox version"
+                        >
+                            <span
+                                class="rbx-version-dot"
+                                id="rbx-version-dot"
+                            ></span>
+                            <span id="rbx-version-text">Version: …</span>
+                        </div>
+                    </div>
+
+                    <!-- Editor View (default) -->
+                    <div id="editor-view" class="editor-view active">
+                        <!-- Config Panel -->
+                        <div class="config-panel" id="config-panel">
+                            <div class="config-header">
+                                <span class="config-title"
+                                    >My Configuration</span
+                                >
+                                <select
+                                    id="config-sort"
+                                    aria-label="Sort my flags"
+                                    onchange="changeSortMode(this.value)"
+                                    style="margin-left: 8px; font-size: 11px; padding: 3px 24px 3px 8px; border-radius: 6px;"
+                                >
+                                    <option value="custom">Custom Order</option>
+                                    <option value="priority">
+                                        Priority (Binds first)
+                                    </option>
+                                    <option value="a-z">A-Z</option>
+                                    <option value="z-a">Z-A</option>
+                                </select>
+                                <span class="config-count" id="config-count"
+                                    >0 Fast Flags</span
+                                >
+                                <div
+                                    class="config-actions-top"
+                                    style="
+                                        display: flex;
+                                        gap: 8px;
+                                        align-items: center;
+                                    "
+                                >
+                                    <input
+                                        type="text"
+                                        id="config-search"
+                                        placeholder="Search my flags..."
+                                        aria-label="Search my flags by name or value (Ctrl+F)"
+                                        title="Search names and values (Ctrl+F)"
+                                        oninput="filterConfig()"
+                                        style="
+                                            background: var(--bg-elevated);
+                                            color: var(--text);
+                                            border: 1px solid var(--border);
+                                            padding: 4px 8px;
+                                            border-radius: 4px;
+                                            font-size: 11px;
+                                            width: 140px;
+                                        "
+                                    />
+                                    <button
+                                        class="btn btn-subtle"
+                                        onclick="showHistory()"
+                                        style="
+                                            padding: 4px 10px;
+                                            font-size: 11px;
+                                            display: flex;
+                                            align-items: center;
+                                            justify-content: center;
+                                            gap: 6px;
+                                        "
+                                    >
+                                        <span style="font-size: 14px"
+                                            >&#x21BA;</span
+                                        >
+                                        History
+                                    </button>
+                                </div>
+                            </div>
+                            <div
+                                class="config-list"
+                                id="config-list"
+                                role="listbox"
+                                aria-multiselectable="true"
+                                aria-label="My Configuration"
+                            >
+                                <div class="config-empty">
+                                    No flags configured.<br />Search and add
+                                    flags from the sidebar.
+                                </div>
+                            </div>
+                            <div class="config-footer">
+                                <span
+                                    class="bulk-label"
+                                    id="bulk-label"
+                                    style="display: none"
+                                ></span>
+                                <input
+                                    type="text"
+                                    id="edit-value"
+                                    placeholder="Edit value..."
+                                    aria-label="Value of the selected flag"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    disabled
+                                />
+                                <select
+                                    id="edit-value-bool"
+                                    aria-label="Value of the selected flag"
+                                    style="display: none; width: 100px;"
+                                >
+                                    <option value="true">True</option>
+                                    <option value="false">False</option>
+                                </select>
+                                <button
+                                    class="btn btn-subtle"
+                                    id="save-btn"
+                                    onclick="saveFlag()"
+                                    disabled
+                                >
+                                    Save
+                                </button>
+                                <button
+                                    class="btn btn-subtle"
+                                    id="bulk-enable-btn"
+                                    onclick="setSelectedEnabled(true)"
+                                    title="Enable selected"
+                                    style="display: none"
+                                >
+                                    Enable
+                                </button>
+                                <button
+                                    class="btn btn-subtle"
+                                    id="bulk-disable-btn"
+                                    onclick="setSelectedEnabled(false)"
+                                    title="Disable selected"
+                                    style="display: none"
+                                >
+                                    Disable
+                                </button>
+                                <button
+                                    class="btn btn-danger"
+                                    id="remove-btn"
+                                    onclick="removeFlags()"
+                                    title="Remove selected (Delete)"
+                                    disabled
+                                >
+                                    Remove
+                                </button>
+                                <span
+                                    class="edit-error"
+                                    id="edit-error"
+                                    role="alert"
+                                ></span>
+                                <div class="spacer"></div>
+                                <div class="io-group" role="group" aria-label="Import or export flags">
+                                    <button
+                                        class="btn btn-subtle io-btn"
+                                        onclick="importFlags()"
+                                        title="Add flags from a JSON file or pasted text (Bloxstrap format works)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.75 6.75 8 10l3.25-3.25M3 12.5h10"/></svg>
+                                        Import
+                                    </button>
+                                    <button
+                                        class="btn btn-subtle io-btn"
+                                        onclick="exportFlags()"
+                                        title="Save your flags to a JSON file"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M4.75 5.75 8 2.5l3.25 3.25M3 12.5h10"/></svg>
+                                        Export
+                                    </button>
+                                </div>
+                                <button
+                                    class="btn btn-danger"
+                                    onclick="
+                                        showConfirmModal(
+                                            'Clear All Flags',
+                                            'This will remove all flags from your configuration. You can undo it with the Undo button that appears afterwards, or restore it later from History.',
+                                            clearAll,
+                                            { okLabel: 'Clear All' },
+                                        )
+                                    "
+                                >
+                                    Clear All
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Action Bar -->
+                        <div class="action-bar">
+                            <label class="toggle" title="Apply your flags automatically every time Roblox starts">
+                                <input
+                                    type="checkbox"
+                                    id="auto-apply-toggle"
+                                    aria-label="Auto Apply"
+                                    onchange="toggleAutoApply(this.checked)"
+                                />
+                                <div class="toggle-slider"></div>
+                            </label>
+                            <span
+                                style="font-size: 11px; color: var(--text-dark)"
+                                >Auto Apply</span
+                            >
+                            <!-- Flags on/off: same switch as Settings > Flags > Flags on
+                                 (killswitch); the chip shows its hotkey. -->
+                            <span class="action-sep" aria-hidden="true"></span>
+                            <label class="toggle" id="flags-on-switch" title="Off: every flag goes back to Roblox's value. On: your flags apply again.">
+                                <input
+                                    type="checkbox"
+                                    id="flags-on-toggle"
+                                    aria-label="Flags on"
+                                    checked
+                                    onchange="toggleKillswitchSetting(!this.checked)"
+                                />
+                                <div class="toggle-slider"></div>
+                            </label>
+                            <span class="action-label" id="flags-on-label">Flags on</span>
+                            <button
+                                type="button"
+                                class="hotkey-chip"
+                                id="flags-hotkey-chip"
+                                title="Key that turns all flags on or off"
+                                onclick="openFlagsHotkeySetting()"
+                            >Set key</button>
+                            <div class="spacer"></div>
+                            <button
+                                class="btn btn-secondary"
+                                id="launch-btn"
+                                onclick="launchRoblox()"
+                            >
+                                Launch Roblox
+                            </button>
+                            <button
+                                class="btn btn-danger"
+                                id="reapply-btn"
+                                onclick="killAndReapply()"
+                                title="Close Roblox and start it again with your flags (for flags Roblox reads only at startup)"
+                            >
+                                Kill & Relaunch
+                            </button>
+                            <button
+                                class="btn btn-primary"
+                                id="inject-btn"
+                                onclick="applyFlags()"
+                                title="Send your flags to Roblox now (Ctrl+Enter)"
+                            >
+                                Apply Flags
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Console View -->
+                    <div class="console-view" id="console-view">
+                        <div class="console-header">
+                            <span class="console-title">Output</span>
+                            <div class="console-actions">
+                                <button
+                                    class="btn-icon console-jump"
+                                    id="console-jump"
+                                    style="display: none"
+                                    onclick="consoleJumpToLatest()"
+                                    title="Jump to newest"
+                                >
+                                    &#x2193; New output
+                                </button>
+                                <input
+                                    type="text"
+                                    id="console-filter"
+                                    class="console-filter"
+                                    placeholder="Filter output..."
+                                    aria-label="Filter output lines"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    oninput="applyConsoleFilter()"
+                                />
+                                <button
+                                    class="btn-icon"
+                                    onclick="copyConsole()"
+                                    title="Copy"
+                                >
+                                    Copy
+                                </button>
+                                <button
+                                    class="btn-icon"
+                                    onclick="clearConsole()"
+                                    title="Clear"
+                                >
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+                        <div
+                            class="console-output"
+                            id="console-output"
+                            role="log"
+                            aria-live="off"
+                            aria-label="Output"
+                        ></div>
+                    </div>
+
+                    <!-- Presets View -->
+                    <div class="presets-panel" id="presets-view">
+                      <div class="presets-scroll" id="presets-scroll">
+                        <div class="presets-grid" id="presets-grid">
+                            <div
+                                class="preset-card preset-add-card"
+                                role="button"
+                                tabindex="0"
+                                aria-haspopup="menu"
+                                onclick="showPresetOptions(event)"
+                            >
+                                <div class="preset-add-icon">+</div>
+                                <div class="preset-add-text">New preset</div>
+                                <div class="preset-add-hint">Save your flags, or import one</div>
+                            </div>
+                            <!-- Preset Cards injected here -->
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Preset Preview Modal -->
+                    <div
+                        class="preview-modal"
+                        id="preview-modal"
+                        onclick="if (event.target === this) closePreview();"
+                    >
+                        <div
+                            class="preview-content"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="preview-title"
+                        >
+                            <div class="preview-header">
+                                <div
+                                    style="
+                                        display: flex;
+                                        align-items: center;
+                                        gap: 12px;
+                                        flex: 1;
+                                    "
+                                >
+                                    <div
+                                        id="preview-color-dot"
+                                        style="
+                                            width: 12px;
+                                            height: 12px;
+                                            border-radius: 50%;
+                                        "
+                                    ></div>
+                                    <span
+                                        id="preview-title"
+                                        class="config-title"
+                                        style="
+                                            white-space: nowrap;
+                                            overflow: hidden;
+                                            text-overflow: ellipsis;
+                                            max-width: 150px;
+                                        "
+                                        >Preset Preview</span
+                                    >
+                                    <span
+                                        id="preview-count"
+                                        class="preview-count-badge"
+                                        >0 Flags</span
+                                    >
+                                    <div
+                                        style="
+                                            position: relative;
+                                            flex: 1;
+                                            max-width: 250px;
+                                            margin-left: 10px;
+                                        "
+                                    >
+                                        <input
+                                            type="text"
+                                            id="preview-search"
+                                            aria-label="Search flags in this preset"
+                                            placeholder="Search flags in preset..."
+                                            oninput="filterPreview(this.value)"
+                                            style="
+                                                width: 100%;
+                                                background: var(--bg-input);
+                                                border: 1px solid var(--border);
+                                                border-radius: 6px;
+                                                padding: 6px 10px 6px 30px;
+                                                color: var(--text);
+                                                font-size: 11px;
+                                                outline: none;
+                                                transition: var(--transition);
+                                            "
+                                        />
+                                        <span
+                                            style="
+                                                position: absolute;
+                                                left: 10px;
+                                                top: 50%;
+                                                transform: translateY(-50%);
+                                                font-size: 12px;
+                                                opacity: 0.4;
+                                                pointer-events: none;
+                                            "
+                                            >&#128269;</span
+                                        >
+                                    </div>
+                                </div>
+                                <button
+                                    class="btn btn-subtle"
+                                    onclick="closePreview()"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                            <div class="preview-list" id="preview-list"></div>
+                            <div
+                                class="config-footer"
+                                style="
+                                    background: var(--bg-elevated);
+                                    padding: 12px 20px;
+                                "
+                            >
+                                <button
+                                    class="btn btn-primary"
+                                    id="preview-apply-btn"
+                                >
+                                    Apply This Preset
+                                </button>
+                                <span
+                                    class="edit-error"
+                                    id="preview-edit-error"
+                                    role="alert"
+                                ></span>
+                                <div class="spacer"></div>
+                                <span
+                                    id="preview-change-counter"
+                                    class="edit-counter edit-counter-change"
+                                    title="Changed values"
+                                    style="display: none"
+                                    >0</span
+                                >
+                                <span
+                                    id="preview-delete-counter"
+                                    class="edit-counter edit-counter-delete"
+                                    title="Marked for deletion"
+                                    style="display: none"
+                                    >0</span
+                                >
+                                <button
+                                    class="btn btn-primary"
+                                    id="preview-save-btn"
+                                    style="display: none"
+                                    onclick="savePresetEdits()"
+                                >
+                                    Save
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Settings View (shown as tab) -->
+                    <div class="settings-panel" id="settings-view">
+                        <!-- A5: category pill sub-tabs -->
+                        <div class="settings-pills" id="settings-pills">
+                            <button class="settings-pill" data-cat="flags" onclick="showSettingsCat('flags')">Flags</button>
+                            <button class="settings-pill" data-cat="performance" onclick="showSettingsCat('performance')">Performance</button>
+                            <button class="settings-pill" data-cat="roblox" onclick="showSettingsCat('roblox')">Roblox</button>
+                            <button class="settings-pill" data-cat="app" onclick="showSettingsCat('app')">Application</button>
+                        </div>
+                        <div class="settings-cat-title" id="settings-cat-title">Flags</div>
+                        <div class="settings-section" data-cat="roblox">
+                            <div class="settings-section-title">
+                                Roblox Version
+                            </div>
+
+                            <div class="rvc-card" id="rvc-card">
+                                <!-- PHASE 1: version check -->
+                                <div class="rvc-phase" id="rvc-scan">
+                                    <div class="rvc-headline">
+                                        <div class="rvc-spinner" id="rvc-spinner"></div>
+                                        <span id="rvc-scan-label">Checking version&hellip;</span>
+                                    </div>
+                                    <div class="rvc-checks" id="rvc-checks"></div>
+                                    <div class="rvc-prog-track">
+                                        <div class="rvc-prog-fill" id="rvc-progress"></div>
+                                    </div>
+                                </div>
+
+                                <!-- PHASE 3: result -->
+                                <div class="rvc-result" id="rvc-result">
+                                    <div class="rvc-result-dot"></div>
+                                    <div class="rvc-result-info">
+                                        <div class="rvc-result-title" id="rvc-result-title"></div>
+                                        <div class="rvc-result-detail" id="rvc-result-detail"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Re-check button: pinned to the right of the
+                                     card, only visible once a check has settled. -->
+                                <button
+                                    class="rvc-refresh"
+                                    id="rvc-refresh"
+                                    title="Re-check version"
+                                    aria-label="Re-check version"
+                                    onclick="rvcRun()"
+                                >
+                                    <span class="rvc-refresh-ico">&#x21bb;</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Options (toggles) -->
+                        <div class="settings-section settings-card" data-cat="flags">
+                            <div class="settings-section-title">Options</div>
+                            <div class="settings-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-auto-apply"
+                                        aria-label="Auto Apply when Roblox starts"
+                                        onchange="toggleAutoApply(this.checked)"
+                                    />
+                                    <div class="toggle-slider"></div>
+                                </label>
+                                <span class="settings-label"
+                                    >Auto Apply when Roblox starts</span
+                                >
+                            </div>
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div class="settings-row-inline">
+                                    <label class="toggle">
+                                        <input
+                                            type="checkbox"
+                                            id="settings-wait-server"
+                                            aria-label="Wait for Roblox's server settings before applying"
+                                            checked
+                                            onchange="setBoolSetting('wait_for_server_settings', this.checked, this)"
+                                        />
+                                        <div class="toggle-slider"></div>
+                                    </label>
+                                    <span class="settings-label"
+                                        >Wait for Roblox's server settings before
+                                        applying</span
+                                    >
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >On (recommended): waits for Roblox's server settings (up to 30 s) so they don't overwrite your flags.</span
+                                >
+                            </div>
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div class="settings-row-inline">
+                                    <label class="toggle">
+                                        <input
+                                            type="checkbox"
+                                            id="settings-early-write"
+                                            aria-label="Write flags before Roblox starts"
+                                            onchange="setBoolSetting('early_write', this.checked, this)"
+                                        />
+                                        <div class="toggle-slider"></div>
+                                    </label>
+                                    <span class="settings-label"
+                                        >Write flags before Roblox starts
+                                        (Advanced)</span
+                                    >
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >Starts Roblox paused and sets your flags before it runs. Turn off if Roblox stops opening.</span
+                                >
+                            </div>
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div class="settings-row-inline">
+                                    <label class="toggle">
+                                        <input
+                                            type="checkbox"
+                                            id="settings-auto-clear-json"
+                                            aria-label="Remove flags from Roblox when Flag Studio or Roblox closes"
+                                            onchange="
+                                                setAutoClearJson(this.checked)
+                                            "
+                                        />
+                                        <div class="toggle-slider"></div>
+                                    </label>
+                                    <span class="settings-label"
+                                        >Remove flags from Roblox when Flag Studio or Roblox
+                                        closes</span
+                                    >
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >On: your flags apply only while Flag Studio is open (closing it empties Roblox's settings file). Off: they stay and apply even without Flag Studio.</span
+                                >
+                            </div>
+
+                            <!-- What every reset puts back -->
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div
+                                    style="
+                                        display: flex;
+                                        justify-content: space-between;
+                                        align-items: center;
+                                        width: 100%;
+                                    "
+                                >
+                                    <span
+                                        class="settings-label"
+                                        style="font-weight: 600"
+                                        >Reset flags to</span
+                                    >
+                                    <select
+                                        id="settings-reset-target"
+                                        aria-label="Reset flags to"
+                                        onchange="setResetTarget(this.value)"
+                                        style="font-size: 11px; padding: 3px 24px 3px 8px; border-radius: 6px;"
+                                    >
+                                        <option value="server">Server value</option>
+                                        <option value="original">Original value</option>
+                                    </select>
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >The value a flag goes back to when you reset it or turn flags off. Server value: what Roblox's servers set. Original value: Roblox's built-in default.</span
+                                >
+                            </div>
+
+                            <!-- Flag enforcement -->
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div
+                                    style="
+                                        display: flex;
+                                        justify-content: space-between;
+                                        align-items: center;
+                                        width: 100%;
+                                    "
+                                >
+                                    <span
+                                        class="settings-label"
+                                        style="font-weight: 600"
+                                        >Flags on</span
+                                    >
+                                    <label
+                                        class="toggle"
+                                        title="Off: every flag goes back to Roblox's value. On: your flags apply again."
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            id="settings-killswitch"
+                                            aria-label="Flags on"
+                                            onchange="toggleKillswitchSetting(!this.checked)"
+                                        />
+                                        <div class="toggle-slider"></div>
+                                    </label>
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >Same as "Flags on" in the Editor. Off puts every flag back at once; on re-applies them, no restart needed.</span
+                                >
+                                <div
+                                    style="
+                                        display: flex;
+                                        align-items: center;
+                                        gap: 8px;
+                                        width: 100%;
+                                    "
+                                >
+                                    <span
+                                        class="settings-label"
+                                        style="font-size: 11px"
+                                        >Flags on/off hotkey:</span
+                                    >
+                                    <button
+                                        class="btn-inline"
+                                        id="killswitch-bind-btn"
+                                        aria-label="Set the Flags on/off hotkey"
+                                        title="Click, then press a key"
+                                        onclick="startKillswitchBinding(event)"
+                                    >
+                                        Set Key
+                                    </button>
+                                    <button
+                                        class="btn-inline-remove"
+                                        id="killswitch-bind-remove"
+                                        aria-label="Remove the Flags on/off hotkey"
+                                        style="display: none"
+                                        onclick="clearKillswitchBinding(event)"
+                                    >
+                                        &times;
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Hotkeys: only while Roblox is focused -->
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <div class="settings-row-inline">
+                                    <label class="toggle">
+                                        <input
+                                            type="checkbox"
+                                            id="settings-hotkeys-focus-only"
+                                            aria-label="Hotkeys only work while Roblox is focused"
+                                            checked
+                                            onchange="setBoolSetting('hotkeys_focus_only', this.checked, this)"
+                                        />
+                                        <div class="toggle-slider"></div>
+                                    </label>
+                                    <span class="settings-label"
+                                        >Hotkeys only work while Roblox is
+                                        focused</span
+                                    >
+                                </div>
+                                <span
+                                    class="settings-label"
+                                    style="font-size: 11px; color: var(--text-dark)"
+                                    >On (recommended): binds and the Flags hotkey work only while Roblox is in front.</span
+                                >
+                            </div>
+                        </div>
+
+                        <!-- Adjustments (sliders) -->
+                        <!-- FPS Unlocker: on/off + the cap it writes -->
+                        <div class="settings-section settings-card" data-cat="performance">
+                            <div class="settings-section-title">FPS Unlocker</div>
+                            <div class="settings-row" id="fps-unlocker-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-fps-unlocker"
+                                        aria-label="FPS Unlocker"
+                                        checked
+                                        onchange="toggleFpsUnlocker(this.checked)"
+                                    />
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">FPS Unlocker
+                                        <span class="unrecognized-badge" title="Sets the FPS cap in Roblox's settings file; FPS flags are turned off">?</span>
+                                    </span>
+                                    <span class="settings-hint"><strong>On</strong> (recommended): the cap below is used and FPS flags are turned off. <strong>Off</strong>: Roblox&rsquo;s own frame rate setting comes back and your FPS flags apply.</span>
+                                </div>
+                            </div>
+                            <div class="settings-row fps-cap-row" id="fps-cap-row">
+                                <div class="settings-text">
+                                    <span class="settings-label">FPS cap</span>
+                                    <span class="settings-hint">30 to 9999 (Unlimited). Applies the next time Roblox starts.</span>
+                                </div>
+                                <div class="fps-cap-controls">
+                                    <div class="fps-presets" role="group" aria-label="FPS cap presets">
+                                        <button type="button" class="fps-preset" data-fps="60" onclick="setFpsCap(60)">60</button>
+                                        <button type="button" class="fps-preset" data-fps="144" onclick="setFpsCap(144)">144</button>
+                                        <button type="button" class="fps-preset" data-fps="240" onclick="setFpsCap(240)">240</button>
+                                        <button type="button" class="fps-preset" data-fps="9999" onclick="setFpsCap(9999)">Unlimited</button>
+                                    </div>
+                                    <div class="num-stepper" id="fps-cap-stepper">
+                                        <button type="button" class="num-step" aria-label="Lower the FPS cap" tabindex="-1"
+                                            onpointerdown="fpsCapHoldStart(event, -1)">&minus;</button>
+                                        <input
+                                            type="text"
+                                            id="settings-fps-cap"
+                                            class="fps-cap-input"
+                                            aria-label="FPS cap"
+                                            role="spinbutton"
+                                            aria-valuemin="30"
+                                            aria-valuemax="9999"
+                                            value="9999"
+                                            inputmode="numeric"
+                                            maxlength="4"
+                                            autocomplete="off"
+                                            spellcheck="false"
+                                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                            onchange="setFpsCap(this.value)"
+                                            onkeydown="fpsCapKey(event)"
+                                        />
+                                        <button type="button" class="num-step" aria-label="Raise the FPS cap" tabindex="-1"
+                                            onpointerdown="fpsCapHoldStart(event, 1)">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-section settings-card" data-cat="performance">
+                            <div class="settings-section-title">Adjustments</div>
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: stretch;
+                                    gap: 6px;
+                                "
+                            >
+                                <div
+                                    style="
+                                        display: flex;
+                                        justify-content: space-between;
+                                        width: 100%;
+                                    "
+                                >
+                                    <span
+                                        class="settings-label"
+                                        style="margin: 0"
+                                        >Scheduled Apply:
+                                        <span
+                                            id="sched-apply-val"
+                                            style="
+                                                color: var(--accent);
+                                                font-weight: bold;
+                                            "
+                                            >Off</span
+                                        ></span
+                                    >
+                                </div>
+                                <input
+                                    type="range"
+                                    id="settings-sched-apply"
+                                    aria-label="Scheduled Apply delay in seconds"
+                                    min="0"
+                                    max="60"
+                                    step="1"
+                                    value="0"
+                                    style="
+                                        width: 100%;
+                                        accent-color: var(--accent);
+                                    "
+                                    oninput="updateSchedApplyUI(this.value)"
+                                    onchange="saveSchedApply(this.value)"
+                                />
+                                <div
+                                    style="
+                                        color: var(--text-dim, #9aa7b4);
+                                        font-size: 11px;
+                                        margin-top: 2px;
+                                    "
+                                >
+                                    Waits this many seconds after Roblox opens before applying your flags. Flags Roblox reads only at startup won't take effect.
+                                </div>
+                            </div>
+                            <div
+                                class="settings-row"
+                                style="
+                                    flex-direction: column;
+                                    align-items: stretch;
+                                    gap: 6px;
+                                "
+                            >
+                                <div
+                                    style="
+                                        display: flex;
+                                        justify-content: space-between;
+                                        width: 100%;
+                                    "
+                                >
+                                    <span
+                                        class="settings-label"
+                                        style="margin: 0"
+                                        >Configuration History Limit:
+                                        <span
+                                            id="history-limit-val"
+                                            style="
+                                                color: var(--accent);
+                                                font-weight: bold;
+                                            "
+                                            >20</span
+                                        ></span
+                                    >
+                                </div>
+                                <input
+                                    type="range"
+                                    id="settings-history-limit"
+                                    aria-label="Configuration history limit"
+                                    min="0"
+                                    max="100"
+                                    style="
+                                        width: 100%;
+                                        accent-color: var(--accent);
+                                    "
+                                    oninput="updateHistoryLimitUI(this.value)"
+                                    onchange="saveHistoryLimit(this.value)"
+                                />
+                                <div
+                                    style="
+                                        color: var(--text-dim, #9aa7b4);
+                                        font-size: 11px;
+                                        margin-top: 2px;
+                                    "
+                                >
+                                    How many configuration snapshots to keep
+                                    (max 100). Drag to <strong>Off</strong> to
+                                    stop saving history entirely.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Application (toggles) -->
+                        <div class="settings-section settings-card" data-cat="app">
+                            <div class="settings-section-title">Application</div>
+                            <div class="settings-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-close-tray"
+                                        aria-label="Close to system tray"
+                                        onchange="setCloseTray(this.checked)"
+                                    />
+                                    <div class="toggle-slider"></div>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">Close to system tray</span>
+                                    <span class="settings-hint">On: the &times; button hides Flag Studio next to the clock, where it keeps your flags working. Off: &times; quits.</span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Flag Studio updates (js/updates.js) -->
+                        <div class="settings-section settings-card" data-cat="app" id="updates-card">
+                            <div class="settings-section-title">Updates</div>
+                            <div class="settings-row upd-row">
+                                <div class="settings-text">
+                                    <span class="settings-label">Flag Studio <span class="upd-current" id="upd-current"></span></span>
+                                    <span class="settings-hint upd-status" id="upd-status" aria-live="polite">Not checked yet</span>
+                                </div>
+                                <div class="upd-actions">
+                                    <button type="button" class="btn btn-secondary" id="upd-check" onclick="checkUpdatesNow()">Check now</button>
+                                    <button type="button" class="btn btn-primary" id="upd-install" onclick="installUpdateNow()" hidden>Update now</button>
+                                </div>
+                            </div>
+                            <div class="upd-progress" id="upd-progress" hidden>
+                                <div class="upd-bar" id="upd-bar"></div>
+                            </div>
+                            <div class="settings-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-auto-update"
+                                        aria-label="Auto Update"
+                                        onchange="setAutoUpdate(this.checked)"
+                                    />
+                                    <div class="toggle-slider"></div>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">Auto Update</span>
+                                    <span class="settings-hint">On: installs Flag Studio updates by itself while Roblox is closed. Off: you install them with Update now.</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-section settings-card" data-cat="app">
+                            <div class="settings-section-title">Appearance</div>
+                            <div class="settings-row" id="light-mode-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-theme"
+                                        aria-label="Light Mode"
+                                        onchange="toggleTheme(this.checked)"
+                                    />
+                                    <div class="toggle-slider"></div>
+                                </label>
+                                <span class="settings-label">Light Mode</span>
+                            </div>
+                            <div class="settings-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-tooltips"
+                                        aria-label="Tooltips"
+                                        onchange="setTooltipsSetting(this.checked, this)"
+                                    />
+                                    <div class="toggle-slider"></div>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">Tooltips</span>
+                                    <span class="settings-hint">Short hints when you hover buttons and badges.</span>
+                                </div>
+                            </div>
+                            <!-- Apply sound (A3): plays apply.mp3 on a successful
+                                 manual apply or the first auto-apply at launch.
+                                 Volume slider shows only while the toggle is on. -->
+                            <div
+                                class="settings-row"
+                                id="apply-sound-row"
+                                style="margin-top: 8px"
+                            >
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-apply-sound"
+                                        aria-label="Apply sound"
+                                        checked
+                                        onchange="toggleApplySound(this.checked)"
+                                    />
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <span class="settings-label">Apply sound 🔊</span>
+                            </div>
+                            <div
+                                class="settings-row"
+                                id="apply-sound-volume-row"
+                                style="
+                                    margin-top: 8px;
+                                    flex-direction: column;
+                                    align-items: flex-start;
+                                    gap: 8px;
+                                "
+                            >
+                                <span class="settings-label"
+                                    >Volume:
+                                    <span
+                                        id="apply-sound-volume-val"
+                                        style="
+                                            color: var(--accent);
+                                            font-weight: bold;
+                                        "
+                                        >100</span
+                                    >%</span
+                                >
+                                <input
+                                    type="range"
+                                    id="settings-apply-sound-volume"
+                                    aria-label="Apply sound volume"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    value="100"
+                                    style="
+                                        width: 100%;
+                                        accent-color: var(--accent);
+                                    "
+                                    oninput="updateApplySoundVolumeUI(this.value)"
+                                    onchange="saveApplySoundVolume(this.value)"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="settings-section settings-card" data-cat="flags">
+                            <div class="settings-section-title">Flag Enforcement</div>
+                            <div class="settings-row">
+                                <span class="settings-label">Mode</span>
+                                <select
+                                    id="settings-enforcement-mode"
+                                    aria-label="Flag enforcement mode"
+                                    onchange="setEnforcementMode(this.value)"
+                                    style="flex: 1; max-width: 190px;"
+                                >
+                                    <option value="turbo" selected>Turbo (instant)</option>
+                                    <option value="watchdog">
+                                        Watchdog (efficient)
+                                    </option>
+                                </select>
+                            </div>
+                            <div
+                                style="
+                                    color: var(--text-dim, #9aa7b4);
+                                    font-size: 11px;
+                                    padding: 6px 2px 10px;
+                                    line-height: 1.5;
+                                "
+                            >
+                                <strong>Turbo</strong> fixes flags Roblox reverts
+                                mid-game almost instantly (no in-game flicker),
+                                using a tight background loop for a small extra CPU
+                                cost. <strong>Watchdog</strong> re-checks every few
+                                seconds — lighter on the system.
+                            </div>
+                        </div>
+
+                        <div class="settings-section settings-card" data-cat="roblox">
+                            <div class="settings-section-title">Automatic Launch</div>
+                            <div class="settings-row" id="auto-launch-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-auto-launch"
+                                        aria-label="Launch Roblox through Flag Studio"
+                                        onchange="toggleAutoLaunch(this.checked)"
+                                    />
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <span class="settings-label">Launch Roblox through Flag Studio
+                                    <span class="info-tip" title="Play on the website opens Flag Studio first">?</span>
+                                </span>
+                            </div>
+                            <div
+                                style="
+                                    color: var(--text-dim, #9aa7b4);
+                                    font-size: 11px;
+                                    padding: 6px 2px 4px;
+                                    line-height: 1.5;
+                                "
+                            >
+                                <strong>Off</strong> (default): Flag Studio opens only when you
+                                open it; clicking Play launches Roblox directly.
+                                <strong>On</strong>: clicking Play launches through Flag Studio so
+                                your flags apply automatically.
+                            </div>
+                        </div>
+
+
+                        <div class="settings-section settings-card" data-cat="app">
+                            <div class="settings-section-title">Keyboard shortcuts</div>
+                            <div class="shortcut-list" role="list">
+                                <div class="shortcut-row" role="listitem"><span>Search the current tab</span><span class="shortcut-ctrl" data-shortcut="search"></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Apply flags</span><span class="shortcut-ctrl" data-shortcut="apply"></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Select all visible flags (Editor)</span><span class="shortcut-ctrl" data-shortcut="select_all"></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Edit the selected flag's value (Editor)</span><span class="shortcut-ctrl" data-shortcut="edit_value"></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Remove the selected flags, with Undo (Editor)</span><span class="shortcut-ctrl" data-shortcut="remove"></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Move the selection (Editor)</span><span><kbd>&uarr;</kbd> / <kbd>&darr;</kbd></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Add / remove a flag from the selection</span><span><kbd>Ctrl</kbd> + click</span></div>
+                                <div class="shortcut-row" role="listitem"><span>Flag menu for the focused flag</span><span><kbd>Shift</kbd> + <kbd>F10</kbd></span></div>
+                                <div class="shortcut-row" role="listitem"><span>Close the open dialog or menu / cancel key capture</span><span><kbd>Esc</kbd></span></div>
+                            </div>
+                            <div
+                                style="
+                                    color: var(--text-dim, #9aa7b4);
+                                    font-size: 11px;
+                                    padding: 6px 2px 10px;
+                                    line-height: 1.5;
+                                "
+                            >
+                                Click a shortcut, then press new keys. &times; turns it off,
+                                &#x21BA; restores the default. Flag hotkeys are set in
+                                Settings &rsaquo; Flags and a flag's right-click menu.
+                            </div>
+                        </div>
+                        <div class="settings-section settings-card" data-cat="app" id="help-card">
+                            <div class="settings-section-title">Help</div>
+                            <div class="settings-row">
+                                <div class="settings-text">
+                                    <span class="settings-label">Log files</span>
+                                    <span class="settings-hint">Attach the newest log when you report a problem.</span>
+                                </div>
+                                <button type="button" class="btn btn-secondary" onclick="openLogsFolder()">Open logs folder</button>
+                            </div>
+                            <div class="settings-row">
+                                <div class="settings-text">
+                                    <span class="settings-label">Account safety</span>
+                                    <span class="settings-hint">What Flag Studio changes in Roblox, and the risk.</span>
+                                </div>
+                                <button type="button" class="btn btn-secondary" onclick="showRiskNotice(true)">Read</button>
+                            </div>
+                        </div>
+                        <!-- Reset to default -->
+                        <div class="settings-section settings-card reset-card" data-cat="app" id="reset-card">
+                            <div class="settings-section-title">Reset</div>
+                            <div class="settings-row">
+                                <div class="settings-text">
+                                    <span class="settings-label">Reset to default</span>
+                                    <span class="settings-hint">Resets every setting, flag, preset and cache. A backup is saved first, then Flag Studio restarts.</span>
+                                </div>
+                                <button type="button" class="btn btn-danger" id="reset-all-btn" onclick="resetToDefaults()">Reset to default</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Browser View: search every flag and edit it in place -->
+                    <div class="browser-panel" id="browser-view">
+                        <div class="browser-toolbar">
+                            <input type="text" id="browser-search" class="browser-search" aria-label="Search all flags (Ctrl+F)" placeholder="Search all flags (e.g. fps, shadow, DFInt)" oninput="browserOnSearch(this.value)" spellcheck="false" autocomplete="off" />
+                            <label class="browser-toggle" title="Only your flags">
+                                <span class="toggle"><input type="checkbox" id="browser-added" onchange="browserToggleAdded(this.checked)" /><span class="toggle-slider"></span></span>
+                                Added only
+                            </label>
+                            <label class="browser-toggle" title="Hide flags with no built-in value: Roblox only gets them from its server, and changing them often does nothing">
+                                <span class="toggle"><input type="checkbox" id="browser-hide-server" onchange="browserToggleServer(this.checked)" checked /><span class="toggle-slider"></span></span>
+                                Hide server-only
+                            </label>
+                            <label class="browser-toggle" title="Write changes into the running game">
+                                <span class="toggle"><input type="checkbox" id="browser-live" onchange="browserToggleLive(this.checked)" checked /><span class="toggle-slider"></span></span>
+                                Apply live
+                            </label>
+                            <span class="browser-count" id="browser-count"></span>
+                        </div>
+                        <div class="browser-status" aria-live="polite">
+                            <span class="b-chip browser-live-state" id="browser-live-state"></span>
+                            <span class="browser-cover" id="browser-cover"></span>
+                            <span class="b-chip browser-msg" id="browser-msg"></span>
+                        </div>
+                        <div class="browser-copy-menu" id="browser-copy-menu" role="menu" aria-label="Copy or reset"></div>
+                        <div class="browser-head browser-grid">
+                            <span>Prefix</span><span>Name</span><span title="Built into Roblox">Original</span><span title="Set by Roblox's servers">Server</span><span title="In use right now">Current</span><span>Your value</span><span></span>
+                        </div>
+                        <div class="browser-viewport" id="browser-viewport">
+                            <div class="browser-spacer" id="browser-spacer"></div>
+                            <div class="browser-content" id="browser-content"></div>
+                        </div>
+                        <div class="browser-empty" id="browser-empty" style="display: none">
+                            No flags yet. Open Roblox: Flag Studio reads its flags on
+                            its own while it runs.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End app-root -->
+        <!-- History Modal -->
+        <div
+            class="history-modal"
+            id="history-modal"
+            onclick="if (event.target === this) closeHistory();"
+        >
+            <div
+                class="history-content"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="history-title"
+            >
+                <div class="history-header">
+                    <span id="history-title">Configuration History</span>
+                    <div style="display: flex; gap: 8px">
+                        <button
+                            class="btn btn-subtle"
+                            style="
+                                padding: 4px 12px;
+                                color: var(--error);
+                                border-color: rgba(255, 100, 100, 0.3);
+                            "
+                            onclick="
+                                showConfirmModal(
+                                    'Delete All History',
+                                    'Are you sure you want to permanently wipe your configuration history? Undo for earlier changes stops working too. This action cannot be undone.',
+                                    performClearHistory,
+                                    { okLabel: 'Clear History' },
+                                )
+                            "
+                        >
+                            Clear History
+                        </button>
+                        <button
+                            class="btn btn-subtle"
+                            style="padding: 4px 12px"
+                            onclick="closeHistory()"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>
+                <div class="history-list" id="history-list"></div>
+            </div>
+        </div>
+
+        <!-- Export Preset Modal -->
+        <div class="export-modal" id="export-modal" onclick="if(event.target === this) closeExportModal();">
+          <div class="export-content" role="dialog" aria-modal="true" aria-labelledby="export-title">
+            <div class="export-header">
+              <span id="export-title">Export Preset</span>
+              <span class="export-target-name" id="export-target-name"></span>
+            </div>
+            <div class="export-section-label">Format</div>
+            <div class="export-fmt-list" id="export-fmt-list">
+              <label class="export-fmt-row">
+                <input type="radio" name="export-fmt" value="base64">
+                <div class="export-fmt-text">
+                  <div class="export-fmt-title">Base64 (compressed)</div>
+                  <div class="export-fmt-desc">One line of text with everything, keybinds included. Best for sharing with other Flag Studio users.</div>
+                </div>
+              </label>
+              <label class="export-fmt-row">
+                <input type="radio" name="export-fmt" value="json-flags-only">
+                <div class="export-fmt-text">
+                  <div class="export-fmt-title">JSON — flags only</div>
+                  <div class="export-fmt-desc">Standard FastFlag map ({ "FlagName": "value" }). Drop-in for Bloxstrap and other tools. No binds.</div>
+                </div>
+              </label>
+              <label class="export-fmt-row">
+                <input type="radio" name="export-fmt" value="json-with-binds" checked>
+                <div class="export-fmt-text">
+                  <div class="export-fmt-title">JSON — with binds <span style="color: var(--accent); font-weight: 700;">★</span></div>
+                  <div class="export-fmt-desc">Preset name + flags including keybinds, toggle binds, and cycle states. No internal IDs.</div>
+                </div>
+              </label>
+              <label class="export-fmt-row">
+                <input type="radio" name="export-fmt" value="txt">
+                <div class="export-fmt-text">
+                  <div class="export-fmt-title">Plain text (.txt)</div>
+                  <div class="export-fmt-desc">FlagName=value, one per line. Easiest to read/edit by hand. Loses bind info.</div>
+                </div>
+              </label>
+            </div>
+            <div class="export-actions">
+              <button class="btn btn-subtle" style="padding: 6px 14px;" onclick="closeExportModal()">Cancel</button>
+              <div class="export-dest-buttons">
+                <button class="btn btn-subtle" style="padding: 6px 14px;" onclick="exportPresetTo('clipboard')">Copy to clipboard</button>
+                <button class="btn btn-subtle" style="padding: 6px 14px; background: rgba(var(--accent-rgb), 0.15); color: var(--accent); border-color: rgba(var(--accent-rgb), 0.3);" onclick="exportPresetTo('file')">Save to file</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Merge Conflict Resolver Modal -->
+        <div class="merge-modal" id="merge-modal" onclick="if(event.target === this) closeMergeModal();">
+          <div class="merge-content" role="dialog" aria-modal="true" aria-labelledby="merge-title">
+            <div class="merge-header">
+              <div id="merge-title">Merge Preset: <span id="merge-preset-name" style="color: var(--accent);"></span></div>
+              <div class="merge-summary" id="merge-summary"></div>
+            </div>
+            <div class="merge-bulk-bar">
+              <button class="btn btn-subtle" style="padding: 5px 12px;" onclick="bulkPick('preset')">Use preset for all</button>
+              <button class="btn btn-subtle" style="padding: 5px 12px;" onclick="bulkPick('current')">Keep current for all</button>
+              <div style="flex:1;"></div>
+              <button class="btn btn-subtle" style="padding: 5px 12px;" onclick="closeMergeModal()">Cancel</button>
+            </div>
+            <div class="merge-body" id="merge-body"></div>
+            <div class="merge-error-banner" id="merge-error-banner" hidden></div>
+            <div class="merge-footer">
+              <div class="merge-nav-buttons">
+                <button class="btn btn-subtle" style="padding: 5px 12px;" id="merge-prev-btn" onclick="navConflict(-1)">‹ Prev</button>
+                <button class="btn btn-subtle" style="padding: 5px 12px;" id="merge-next-btn" onclick="navConflict(1)">Next ›</button>
+              </div>
+              <div class="merge-progress" id="merge-progress"></div>
+              <button class="btn btn-subtle merge-apply-btn" id="merge-apply-btn" onclick="applyMerge()">Merge</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Confirm Modal -->
+        <div
+            class="confirm-modal"
+            id="confirm-modal"
+            onclick="if (event.target === this) closeConfirmModal();"
+        >
+            <div
+                class="confirm-content"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="confirm-title"
+                aria-describedby="confirm-message"
+            >
+                <div class="confirm-header" id="confirm-title">
+                    Confirm Action
+                </div>
+                <div class="confirm-body" id="confirm-message">
+                    Are you sure?
+                </div>
+                <div class="confirm-actions">
+                    <button
+                        class="btn btn-subtle"
+                        style="padding: 6px 16px"
+                        id="confirm-cancel-btn"
+                        onclick="closeConfirmModal()"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        class="btn btn-subtle confirm-ok"
+                        style="padding: 6px 16px"
+                        id="confirm-ok-btn"
+                    >
+                        Confirm
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Input Modal (custom prompt replacement) -->
+        <div
+            class="input-modal"
+            id="input-modal"
+            onclick="if (event.target === this) closeInputModal();"
+        >
+            <div
+                class="input-modal-content"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="input-modal-title"
+            >
+                <div class="input-modal-header" id="input-modal-title">
+                    Enter Value
+                </div>
+                <div class="input-modal-body" id="input-modal-body">
+                    <!-- Dynamically filled -->
+                </div>
+                <div class="input-modal-actions">
+                    <button
+                        class="btn btn-subtle"
+                        style="padding: 6px 16px"
+                        onclick="closeInputModal()"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        class="btn btn-subtle"
+                        style="
+                            padding: 6px 16px;
+                            background: rgba(var(--accent-rgb), 0.15);
+                            color: var(--accent);
+                            border-color: rgba(var(--accent-rgb), 0.3);
+                        "
+                        id="input-modal-ok"
+                    >
+                        Save
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Large Input Modal (for JSON Batch) -->
+        <div
+            class="input-modal"
+            id="large-input-modal"
+            onclick="if (event.target === this) closeLargeInputModal();"
+            style="backdrop-filter: blur(2px)"
+        >
+            <div
+                class="input-modal-content"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="large-input-modal-title"
+                style="width: 550px; border-radius: 12px"
+            >
+                <div class="input-modal-header" id="large-input-modal-title">
+                    Import flags (JSON)
+                </div>
+                <div class="input-modal-body" style="padding: 20px">
+                    <textarea
+                        id="large-input-textarea"
+                        aria-labelledby="large-input-modal-title"
+                        placeholder="Paste JSON here (Bloxstrap or FFlag list)..."
+                        style="
+                            width: 100%;
+                            height: 280px;
+                            background: var(--bg-input);
+                            border: 1px solid var(--border);
+                            color: var(--text);
+                            padding: 12px;
+                            border-radius: 8px;
+                            font-family: var(--font-mono);
+                            font-size: 12px;
+                            outline: none;
+                            resize: none;
+                        "
+                    ></textarea>
+                </div>
+                <div
+                    class="input-modal-actions"
+                    style="padding: 12px 20px; background: var(--bg-panel)"
+                >
+                    <button
+                        class="btn btn-subtle"
+                        onclick="closeLargeInputModal()"
+                        style="padding: 6px 16px"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        class="btn btn-subtle"
+                        id="large-input-modal-file"
+                        style="
+                            padding: 6px 16px;
+                            border-color: var(--accent-dim);
+                            color: var(--accent);
+                        "
+                    >
+                        Choose JSON File
+                    </button>
+                    <button
+                        class="btn btn-primary"
+                        id="large-input-modal-ok"
+                        style="padding: 6px 20px"
+                    >
+                        Import All
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Resizer Handles -->
+        <div
+            class="resizer-edge resizer-t"
+            onpointerdown="initResize(event, 3)"
+        ></div>
+        <div
+            class="resizer-edge resizer-b"
+            onpointerdown="initResize(event, 6)"
+        ></div>
+        <div
+            class="resizer-edge resizer-l"
+            onpointerdown="initResize(event, 1)"
+        ></div>
+        <div
+            class="resizer-edge resizer-r"
+            onpointerdown="initResize(event, 2)"
+        ></div>
+        <div
+            class="resizer-edge resizer-tl"
+            onpointerdown="initResize(event, 4)"
+        ></div>
+        <div
+            class="resizer-edge resizer-tr"
+            onpointerdown="initResize(event, 5)"
+        ></div>
+        <div
+            class="resizer-edge resizer-bl"
+            onpointerdown="initResize(event, 7)"
+        ></div>
+        <div
+            class="resizer-edge resizer-br"
+            onpointerdown="initResize(event, 8)"
+        ></div>
+
+        <script src="js/bridge.js"></script>
+        <script src="js/state.js"></script>
+        <script src="js/ux.js"></script>
+        <script src="js/tooltip.js"></script>
+        <script src="js/motion.js"></script>
+        <script src="js/window.js"></script>
+        <script src="js/tabs.js"></script>
+        <script src="js/init.js"></script>
+        <script src="js/version-checker.js"></script>
+        <script src="js/settings.js"></script>
+        <script src="js/scheduled-apply.js"></script>
+        <script src="js/sidebar.js"></script>
+        <script src="js/editor.js"></script>
+        <script src="js/context-menu.js"></script>
+        <script src="js/actions.js"></script>
+        <script src="js/presets.js"></script>
+        <script src="js/sound.js"></script>
+        <script src="js/browser.js"></script>
+        <script src="js/controls.js"></script>
+        <script src="js/updates.js"></script>
+        <script src="js/pulse.js"></script>
+    </body>
+</html>

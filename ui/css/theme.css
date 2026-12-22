@@ -1,0 +1,1073 @@
+/* Flag Studio UI: Graphite look. Loaded after every other stylesheet:
+   raised panels on a dark base, pill tabs, flat buttons, an accent focus
+   ring on fields, quieter scrollbars. Colours come from base.css tokens,
+   so Light Mode follows automatically. */
+
+/* === Brand mark: accent gradient tile === */
+.titlebar-icon,
+.loader-logo {
+    background: linear-gradient(135deg, var(--accent-hover), var(--accent-dim)) !important;
+    color: #ffffff !important;
+}
+.titlebar-icon {
+    border-radius: 5px;
+    box-shadow: 0 2px 8px var(--accent-glow);
+}
+#loading-bar {
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent-hover)) !important;
+    box-shadow: 0 0 12px var(--accent-glow) !important;
+}
+
+/* === Shell === */
+.titlebar {
+    background: var(--bg-base);
+    border-bottom-color: transparent;
+}
+.sidebar {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+.sidebar-section-label {
+    color: var(--text-dark);
+    letter-spacing: 1px;
+}
+
+/* === Tabs: pills, the active one tinted with the accent === */
+.tab-bar {
+    background: var(--bg-base);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 8px;
+    gap: 2px;
+}
+.tab-btn {
+    padding: 6px 14px;
+    border-radius: 8px;
+    border-bottom: none;
+    color: var(--text-dark);
+}
+.tab-btn:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+}
+.tab-btn.active {
+    color: var(--text);
+    background: rgba(var(--accent-rgb), 0.14);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.22);
+}
+.tab-btn.active .tab-dot {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent-glow);
+}
+
+/* === Editor: the flag list sits on a raised card === */
+.editor-view {
+    background: var(--bg-base);
+}
+.config-panel {
+    margin: 10px 12px 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+.config-header {
+    border-bottom-color: var(--border);
+}
+.config-title {
+    font-family: var(--font-display);
+    letter-spacing: 0.1px;
+}
+.config-count {
+    background: rgba(var(--accent-rgb), 0.1);
+    color: var(--text-dim);
+    border-radius: 999px;
+}
+.config-footer {
+    /* Lives inside the card: same surface, a hairline above. */
+    background: transparent;
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.action-bar {
+    background: var(--bg-base);
+    border-top: none;
+    border-bottom: none;
+    padding: 10px 14px 12px;
+}
+
+/* Rows: calm values, accent kept for prefixes and selection. */
+.config-item:hover {
+    background: var(--bg-hover);
+}
+.config-item.selected {
+    background: rgba(var(--accent-rgb), 0.11);
+    border-color: rgba(var(--accent-rgb), 0.3);
+}
+.config-item.selected:hover {
+    background: rgba(var(--accent-rgb), 0.15);
+}
+.config-item .flag-value {
+    color: var(--text-dim);
+}
+.config-item.selected .flag-value {
+    color: var(--text);
+}
+.sidebar-flag .flag-prefix,
+.config-item .flag-prefix {
+    color: var(--accent);
+    opacity: 0.9;
+}
+.config-item .flag-type,
+.sidebar-flag .flag-type {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-dark);
+    border-radius: 5px;
+    letter-spacing: 0.3px;
+}
+.config-item.selected .flag-type {
+    background: rgba(var(--accent-rgb), 0.12);
+    border-color: rgba(var(--accent-rgb), 0.25);
+    color: var(--text-dim);
+}
+.config-item.selected::before {
+    background: linear-gradient(180deg, var(--accent-hover), var(--accent-dim));
+    box-shadow: 0 0 8px var(--accent-glow);
+}
+/* Available Flags rows: the virtual list (sidebar.js) positions rows at
+   exactly 28 px each, so the height is pinned and there is no vertical
+   margin. Selection matches the Editor's rows. */
+.sidebar-flag {
+    position: relative;
+    height: 28px;
+    line-height: 18px;
+    padding: 4px 9px 4px 15px;
+    margin: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+}
+.sidebar-flag:hover {
+    background: var(--bg-hover);
+}
+.sidebar-flag.selected {
+    background: rgba(var(--accent-rgb), 0.11);
+    border-color: rgba(var(--accent-rgb), 0.3);
+    color: var(--text);
+    box-shadow: none;
+}
+.sidebar-flag.selected:hover {
+    background: rgba(var(--accent-rgb), 0.15);
+}
+.sidebar-flag.selected::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 50%;
+    width: 2px;
+    height: 12px;
+    margin-top: -6px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, var(--accent-hover), var(--accent-dim));
+    box-shadow: 0 0 8px var(--accent-glow);
+}
+.sidebar-flag.selected .flag-type {
+    background: rgba(var(--accent-rgb), 0.12);
+    border-color: rgba(var(--accent-rgb), 0.25);
+    color: var(--text-dim);
+}
+
+/* === Fields: one look, accent focus ring === */
+.sidebar-search input,
+.sidebar-add input,
+.config-footer input,
+select {
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+.sidebar-search input:focus,
+.sidebar-add input:focus,
+.config-footer input:focus,
+select:focus,
+select:focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+    outline: none;
+}
+
+/* === Buttons: flat, the primary one carries the accent === */
+.btn {
+    box-shadow: none;
+    border-radius: var(--radius);
+}
+.btn:active:not(:disabled) {
+    box-shadow: none;
+}
+.btn-primary {
+    background: linear-gradient(180deg, var(--accent-hover), var(--accent)) !important;
+    color: var(--btn-ink) !important;
+    border-color: rgba(var(--accent-rgb), 0.6) !important;
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.28) !important;
+}
+.btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover) !important;
+    box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.38) !important;
+}
+.btn-secondary,
+.light-theme .btn-secondary {
+    background: var(--bg-elevated) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border-light) !important;
+}
+.btn-secondary:hover,
+.light-theme .btn-secondary:hover {
+    background: var(--bg-hover) !important;
+}
+.btn-subtle {
+    box-shadow: none;
+    border-color: var(--border-light);
+}
+.btn-subtle:hover:not(:disabled) {
+    color: var(--text);
+}
+
+/* === Presets: graphite cards, the preset's colour as a soft top glow
+   and a small tag; stats sit in an inset panel === */
+.preset-card {
+    border-radius: var(--radius-lg);
+    padding: 18px 18px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: none;
+}
+.preset-card::before {
+    height: 72px;
+    opacity: 1;
+    background: linear-gradient(180deg,
+        rgba(var(--preset-color-rgb, var(--accent-rgb)), 0.14), transparent);
+    pointer-events: none;
+}
+.preset-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(var(--preset-color-rgb, var(--accent-rgb)), 0.45);
+    box-shadow: var(--shadow-md);
+}
+.preset-card.active {
+    border-color: rgba(var(--accent-rgb), 0.6);
+    background: var(--bg-card);
+    box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35), var(--shadow-md);
+}
+.preset-card.settings-open {
+    border-color: rgba(var(--preset-color-rgb, var(--accent-rgb)), 0.7);
+    box-shadow: 0 0 0 1px rgba(var(--preset-color-rgb, var(--accent-rgb)), 0.4), var(--shadow-md);
+}
+.preset-color-strip {
+    width: 22px;
+    height: 5px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+    box-shadow: 0 0 10px rgba(var(--preset-color-rgb, var(--accent-rgb)), 0.5);
+}
+.preset-title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 650;
+    text-shadow: none;
+}
+.preset-stats {
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.light-theme .preset-stats {
+    background: var(--bg-panel);
+}
+.preset-stat-item strong {
+    color: var(--text);
+}
+.preset-card-footer {
+    margin-top: 14px;
+    padding-top: 0;
+    border-top: none;
+}
+.preset-settings-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-light);
+    box-shadow: none;
+    backdrop-filter: none;
+}
+.preset-settings-btn:hover {
+    background: rgba(var(--accent-rgb), 0.14);
+    border-color: rgba(var(--accent-rgb), 0.4);
+    color: var(--text);
+    transform: none;
+}
+.preset-btn-select {
+    background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+    color: #ffffff;
+    border: 1px solid rgba(var(--accent-rgb), 0.6);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.25);
+}
+.preset-btn-select:hover {
+    transform: none;
+    filter: none;
+    background: var(--accent-hover);
+    box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.35);
+}
+.preset-add-card {
+    border: 1px dashed var(--border-light);
+    background: transparent;
+    box-shadow: none;
+}
+.preset-add-card:hover {
+    border-color: rgba(var(--accent-rgb), 0.55);
+    background: rgba(var(--accent-rgb), 0.05);
+}
+.preset-add-card:hover .preset-add-icon,
+.preset-add-card:hover .preset-add-text {
+    color: var(--accent);
+}
+
+/* === Browser tab: a changed value is marked by colour, not a glow === */
+.b-cur.changed {
+    color: var(--accent) !important;
+    text-shadow: none !important;
+}
+
+/* === Scrollbars === */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(var(--accent-rgb), 0.18);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--accent-rgb), 0.35);
+    background-clip: padding-box;
+}
+
+/* === Selection highlight in text === */
+::selection {
+    background: rgba(var(--accent-rgb), 0.35);
+}
+
+/* === Title-bar status pills: tinted surface, hairline border === */
+.version-checker,
+.rbx-version {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+}
+
+/* === Browser: status shown as chips === */
+.browser-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 24px;
+}
+.browser-cover {
+    display: contents;   /* its chips join the status row */
+}
+.b-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text-dim);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    cursor: help;
+}
+.b-chip:empty {
+    display: none;
+}
+.b-chip b {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--text);
+}
+.b-chip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-dark);
+    flex-shrink: 0;
+}
+.browser-live-state.ok {
+    color: var(--on);
+    background: rgba(var(--on-rgb), 0.1);
+    border-color: rgba(var(--on-rgb), 0.35);
+}
+.browser-live-state.ok .b-chip-dot {
+    background: var(--on);
+    box-shadow: 0 0 6px rgba(var(--on-rgb), 0.7);
+}
+.browser-live-state.warn {
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
+    border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+.browser-live-state.warn .b-chip-dot {
+    background: var(--warning);
+}
+.browser-live-state.busy .b-chip-dot {
+    background: var(--accent);
+    animation: bChipPulse 1s ease-in-out infinite alternate;
+}
+@keyframes bChipPulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
+.b-chip-route.r-live b,
+.b-chip-route.r-start b { color: var(--on); }
+.b-chip-route.r-ignored b,
+.b-chip-route.r-missing b { color: var(--text-dark); }
+.b-chip-mine {
+    background: rgba(var(--accent-rgb), 0.1);
+    border-color: rgba(var(--accent-rgb), 0.3);
+    color: var(--accent);
+}
+.browser-msg {
+    margin-left: auto;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    line-height: 20px;
+    cursor: default;
+}
+.browser-msg.ok {
+    color: var(--on);
+    border-color: rgba(var(--on-rgb), 0.35);
+}
+.browser-msg.err {
+    color: var(--error);
+    border-color: color-mix(in srgb, var(--error) 45%, transparent);
+}
+.browser-count {
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgba(var(--accent-rgb), 0.1);
+    border: 1px solid rgba(var(--accent-rgb), 0.25);
+    color: var(--text);
+}
+.browser-count:empty {
+    display: none;
+}
+
+/* === Settings: a centred column of cards, label on the left and its
+   control on the right in every row === */
+.settings-panel > .settings-section,
+.settings-panel > .settings-cat-title {
+    max-width: 820px;
+    margin-left: auto;
+    margin-right: auto;
+}
+/* Left-aligned with the cards below: the bar's left padding is the panel
+   padding plus the space left of the centred 820px card column (padding %
+   is of the panel's content width). Never touches the window edge. */
+.settings-pills {
+    background: var(--bg-base);
+    justify-content: flex-start;
+    gap: 4px;
+    padding-left: max(20px, calc(50% - 390px));
+    padding-right: max(20px, calc(50% - 390px));
+}
+.settings-pill {
+    border-radius: 8px;
+    border-color: transparent;
+    color: var(--text-dark);
+    font-weight: 600;
+    padding: 6px 14px;
+}
+.settings-pill:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+    border-color: transparent;
+}
+.settings-pill.active {
+    color: var(--text);
+    background: rgba(var(--accent-rgb), 0.14);
+    border-color: rgba(var(--accent-rgb), 0.3);
+}
+.settings-cat-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 650;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: 0;
+    margin-bottom: 12px;
+}
+.settings-card {
+    border-radius: var(--radius-lg);
+    padding: 4px 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+}
+.settings-card .settings-section-title {
+    color: var(--accent);
+    padding: 14px 0 6px;
+}
+.settings-card .settings-row {
+    padding: 12px 0;
+}
+.settings-card .settings-row > label.toggle,
+.settings-card .settings-row-inline > label.toggle {
+    order: 2;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+.settings-card .settings-row-inline {
+    width: 100%;
+}
+.settings-card .settings-row-inline > .settings-label,
+.settings-card .settings-row > .settings-label:first-child,
+.settings-card .settings-row > label.toggle + .settings-label {
+    font-weight: 600;
+}
+.settings-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+.settings-text .settings-label {
+    font-weight: 600;
+}
+.settings-hint {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-dark);
+}
+
+/* FPS cap: preset segments + a number box */
+.fps-cap-row {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.fps-cap-row.is-disabled {
+    opacity: 0.45;
+}
+.fps-cap-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+.fps-presets {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+}
+.light-theme .fps-presets {
+    background: var(--bg-panel);
+}
+.fps-preset {
+    border: 0;
+    background: transparent;
+    color: var(--text-dim);
+    font: 600 11.5px var(--font-ui);
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background var(--transition), color var(--transition);
+}
+.fps-preset:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+}
+.fps-preset.active {
+    color: var(--text);
+    background: rgba(var(--accent-rgb), 0.18);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4);
+}
+/* -/+ stepper around a plain text box (no native spin arrows) */
+.num-stepper {
+    display: inline-flex;
+    align-items: stretch;
+    height: 32px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+.num-stepper:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+}
+.num-step {
+    width: 28px;
+    border: 0;
+    background: transparent;
+    color: var(--text-dim);
+    font: 600 15px/1 var(--font-ui);
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+    transition: background var(--transition), color var(--transition);
+}
+.num-step:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+}
+.num-step:active,
+.num-step.held {
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent);
+}
+.fps-cap-input,
+.fps-cap-input:focus {
+    width: 52px;
+    padding: 0 2px;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--text);
+    font: 600 12.5px var(--font-mono);
+    text-align: center;
+    outline: none;
+}
+
+/* === Responsive: the editor and the tab bar follow the width they
+   actually get (window minus sidebar), not the window width, so a wide
+   sidebar or a small window gives the same tidy result. === */
+.editor-view {
+    container-type: inline-size;
+    container-name: ffmeditor;
+}
+.tab-bar {
+    container-type: inline-size;
+    container-name: ffmtabs;
+}
+/* The sidebar never takes more than leaves the main area 460px. */
+.sidebar:not(.collapsed) {
+    max-width: max(180px, calc(100vw - 460px));
+}
+
+/* Compact: one line each for the header and the action bar. */
+@container ffmtabs (max-width: 640px) {
+    .tab-btn { padding: 6px 10px; }
+    .rbx-version { padding: 3px 8px; min-width: 0; }
+    .rbx-version #rbx-version-text { display: none; }   /* dot only; text in the tooltip */
+}
+@container ffmtabs (max-width: 470px) {
+    .tab-btn { padding: 6px 8px; gap: 5px; }
+}
+@container ffmeditor (max-width: 640px) {
+    .config-panel { margin: 8px 10px 0; }
+    .config-header { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
+    .config-actions-top { flex-wrap: nowrap; min-width: 0; }
+    #config-sort { max-width: 118px; }
+    #config-search { flex: 1 1 90px; min-width: 60px; }
+    .config-actions-top .btn { padding: 6px 9px; }
+    .action-bar { flex-wrap: nowrap; gap: 5px; padding: 8px 10px 10px; }
+    .action-bar .btn { padding: 6px 9px; font-size: 11.5px; }
+    .flags-pill { padding: 4px 9px; }
+    .config-footer { padding: 8px 10px; }
+    .config-footer .btn { padding: 6px 9px; font-size: 11.5px; }
+}
+/* Narrow: header, footer and action bar each become two even rows. */
+@container ffmeditor (max-width: 510px) {
+    .config-header { flex-wrap: wrap; row-gap: 8px; }
+    .config-actions-top { flex: 1 0 100%; order: 5; margin-left: 0; }
+    #config-search { flex: 1 1 auto; }
+    .config-footer { flex-wrap: wrap; row-gap: 8px; }
+    .config-footer > .spacer { flex: 0 0 100%; height: 0; }
+    .config-footer > .spacer ~ .btn { flex: 1 1 0; justify-content: center; text-align: center; }
+    .action-bar { flex-wrap: wrap; row-gap: 8px; }
+    .action-bar > .spacer { flex: 0 0 100%; height: 0; }
+    .action-bar > .spacer ~ .btn { flex: 1 1 0; justify-content: center; text-align: center; }
+}
+@container ffmeditor (max-width: 380px) {
+    .config-footer select,
+    .config-footer input { flex: 1 1 100%; }
+    .action-bar > .spacer ~ .btn { padding: 6px 4px; }
+}
+
+/* The settings panel's padding drops to 14px under 880px (responsive.css):
+   the sticky category bar has to span exactly that, or it overflows
+   sideways and adds a horizontal scrollbar. */
+.settings-panel {
+    overflow-x: hidden;
+}
+@media (max-width: 880px) {
+    .settings-pills {
+        top: -14px;
+        margin: -14px -14px 16px;
+        padding: 14px max(14px, calc(50% - 396px)) 12px;
+    }
+}
+
+/* Presets: on big screens the cards stay a readable size in a centred
+   grid instead of leaving empty columns on the right. */
+.presets-grid {
+    width: 100%;
+    max-width: 1480px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+/* === Settings > Updates === */
+.upd-row {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.upd-current {
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font: 600 11px var(--font-mono);
+}
+.upd-status.ok { color: var(--on); }
+.upd-status.new { color: var(--accent); font-weight: 600; }
+.upd-status.warn { color: var(--warning); }
+.upd-status.err { color: var(--error); }
+.upd-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+.upd-actions .btn[hidden] { display: none; }
+.upd-progress {
+    height: 6px;
+    margin: 0 0 12px;
+    border-radius: 999px;
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+.upd-progress[hidden] { display: none; }
+.upd-bar {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    transition: width 0.25s ease;
+}
+.settings-pill.has-update {
+    position: relative;
+}
+.settings-pill.has-update::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+/* === Editor action bar: Flags on switch + hotkey chip === */
+.action-sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: var(--border);
+}
+.action-label {
+    font-size: 11px;
+    color: var(--text-dark);
+    white-space: nowrap;
+}
+.action-label.is-off {
+    color: var(--error);
+    font-weight: 600;
+}
+#flags-on-switch.busy {
+    opacity: 0.55;
+    pointer-events: none;
+}
+.hotkey-chip {
+    font: 600 10.5px var(--font-mono);
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-dim);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.hotkey-chip:hover {
+    color: var(--text);
+    border-color: rgba(var(--accent-rgb), 0.5);
+}
+.hotkey-chip.is-empty {
+    font-family: inherit;
+    font-weight: 500;
+    border-style: dashed;
+    color: var(--text-dark);
+}
+.hotkey-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.settings-row.flash-highlight {
+    animation: row-flash 1.4s ease;
+}
+@keyframes row-flash {
+    0%, 35% { background: rgba(var(--accent-rgb), 0.16); }
+    100% { background: transparent; }
+}
+
+/* === Settings > Application > Reset === */
+.reset-card {
+    border-color: rgba(248, 113, 113, 0.28);
+}
+.reset-card .settings-section-title {
+    color: var(--error);
+}
+.action-bar > .toggle,
+.action-bar > .action-label,
+.action-bar > .hotkey-chip,
+.action-bar > .action-sep {
+    flex-shrink: 0;
+}
+/* Compact editor (800x600 default): the bar stays on one row. */
+@container ffmeditor (max-width: 640px) {
+    .action-bar > .action-sep { display: none; }
+    .hotkey-chip {
+        max-width: 72px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 2px 6px;
+    }
+}
+/* With the Flags on switch and its hotkey the bar no longer fits one row
+   under 600px: switches on the first row, the three buttons share the
+   second (as under 510px before). */
+@container ffmeditor (max-width: 600px) {
+    .action-bar { flex-wrap: wrap; row-gap: 8px; }
+    .action-bar > .spacer { flex: 0 0 100%; height: 0; }
+    .action-bar > .spacer ~ .btn { flex: 1 1 0; justify-content: center; text-align: center; }
+    .action-bar > .action-sep { display: inline-block; }
+    .hotkey-chip { max-width: none; }
+}
+
+/* === Hover tooltips (js/tooltip.js replaces the native title box) ===
+   Minimal: a small quiet label, no arrow. Settings > Appearance > Tooltips. */
+.ui-tooltip {
+    --tip-bg: #24252e;
+    --tip-fg: #e9ebf2;
+    --tip-border: rgba(255, 255, 255, 0.07);
+    position: fixed;
+    z-index: 2147483000;
+    max-width: 220px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tip-bg);
+    color: var(--tip-fg);
+    border: 1px solid var(--tip-border);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s ease;
+}
+.ui-tooltip.in {
+    opacity: 1;
+}
+.ui-tooltip[hidden] {
+    display: none;
+}
+.light-theme .ui-tooltip {
+    --tip-bg: #1f2029;
+    --tip-fg: #f1f2f7;
+    --tip-border: transparent;
+    box-shadow: 0 4px 12px rgba(20, 22, 40, 0.18);
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-tooltip { transition: none; }
+}
+
+/* === Buttons in the theme's language ===
+   Secondary buttons are quiet outlines that pick up the accent on hover
+   (no grey slabs or drop shadows); switches use the accent; small table
+   and console buttons follow the same outline. */
+.btn-subtle:not(.confirm-ok):not(.merge-apply-btn),
+.light-theme .btn-subtle:not(.confirm-ok):not(.merge-apply-btn) {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-light);
+    box-shadow: none;
+}
+.btn-subtle:not(.confirm-ok):not(.merge-apply-btn):hover:not(:disabled),
+.light-theme .btn-subtle:not(.confirm-ok):not(.merge-apply-btn):hover:not(:disabled) {
+    background: rgba(var(--accent-rgb), 0.1);
+    border-color: rgba(var(--accent-rgb), 0.45);
+    color: var(--accent-hover);
+}
+.light-theme .btn-subtle:not(.confirm-ok):not(.merge-apply-btn):hover:not(:disabled) {
+    color: var(--accent);
+}
+.btn-secondary,
+.light-theme .btn-secondary {
+    box-shadow: none !important;
+}
+.btn-secondary:hover:not(:disabled),
+.light-theme .btn-secondary:hover:not(:disabled) {
+    border-color: rgba(var(--accent-rgb), 0.45) !important;
+}
+.btn-danger {
+    background: transparent;
+    border-color: rgba(var(--error-rgb, 248, 113, 113), 0.35);
+    box-shadow: none;
+}
+.btn-danger:hover:not(:disabled) {
+    background: rgba(var(--error-rgb, 248, 113, 113), 0.12);
+    border-color: rgba(var(--error-rgb, 248, 113, 113), 0.6);
+}
+
+/* Import | Export: one joined outline button with icons */
+.io-group {
+    display: inline-flex;
+    flex-shrink: 0;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+.io-group .io-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0 !important;
+    border-radius: 0;
+    padding-left: 11px;
+    padding-right: 12px;
+}
+.io-group .io-btn + .io-btn {
+    border-left: 1px solid var(--border-light) !important;
+}
+.io-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.8;
+}
+.io-btn:hover svg {
+    opacity: 1;
+}
+
+/* Switches: on = accent */
+.toggle input:checked + .toggle-slider {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+/* Browser row buttons (copy, Reset) */
+.b-copy,
+.b-reset {
+    border-color: var(--border-light);
+    border-radius: 6px;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.b-copy:hover,
+.b-reset:hover {
+    background: rgba(var(--accent-rgb), 0.1);
+    border-color: rgba(var(--accent-rgb), 0.45);
+    color: var(--accent-hover);
+}
+.light-theme .b-copy:hover,
+.light-theme .b-reset:hover {
+    color: var(--accent);
+}
+
+/* Console Copy / Clear: small outline buttons */
+.console-actions .btn-icon {
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 10px;
+    color: var(--text-dim);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.console-actions .btn-icon:hover {
+    background: rgba(var(--accent-rgb), 0.1);
+    border-color: rgba(var(--accent-rgb), 0.45);
+    color: var(--accent-hover);
+}
+.light-theme .console-actions .btn-icon:hover {
+    color: var(--accent);
+}
+
+/* === First-run notice (js/updates.js showRiskNotice) === */
+.risk-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 2px;
+}
+.risk-notice-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: rgba(var(--accent-rgb), 0.06);
+    border: 1px solid rgba(var(--accent-rgb), 0.16);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-dim);
+}
+.risk-notice-item strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+}
+.risk-notice-item:nth-child(2) {
+    background: rgba(var(--warning-rgb, 251, 191, 36), 0.07);
+    border-color: rgba(var(--warning-rgb, 251, 191, 36), 0.28);
+}

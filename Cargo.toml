@@ -1,0 +1,79 @@
+[workspace]
+resolver = "2"
+members = ["crates/fs-core", "crates/fs-service", "crates/fs-roblox", "crates/fs-win", "crates/fs-dumper",
+    "crates/fs-live", "crates/fs-fetch", "app/src-tauri"]
+default-members = ["crates/fs-core", "crates/fs-service", "crates/fs-roblox", "crates/fs-win", "crates/fs-dumper",
+    "crates/fs-live", "crates/fs-fetch", "app/src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.82"
+license-file = "LICENSE"
+
+[workspace.dependencies]
+# Internal crates
+fs-core = { path = "crates/fs-core" }
+fs-service = { path = "crates/fs-service" }
+fs-roblox = { path = "crates/fs-roblox" }
+fs-win = { path = "crates/fs-win" }
+fs-dumper = { path = "crates/fs-dumper" }
+fs-live = { path = "crates/fs-live" }
+fs-fetch = { path = "crates/fs-fetch" }
+
+# Serialization. `preserve_order` keeps JSON keys in the order they were written.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+thiserror = "2"
+parking_lot = "0.12"
+regex = "1"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+flate2 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "6"
+log = "0.4"
+
+# Downloads (fs-fetch only)
+ureq = { version = "2", default-features = false, features = ["tls"] }
+sha2 = "0.10"
+
+# Win32 bindings (fs-win only)
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Threading",
+  "Win32_System_Memory",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_System_Registry",
+  "Win32_Storage_FileSystem",
+  "Wdk_System_Threading",
+  "Win32_Security",
+  "Win32_System_Kernel",
+] }
+
+# Test-only
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+
+# Release: a small, fast single binary.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# Keep dependencies optimised in dev so the app is usable while iterating.
+[profile.dev.package."*"]
+opt-level = 2

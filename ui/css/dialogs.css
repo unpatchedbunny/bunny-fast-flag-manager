@@ -1,0 +1,356 @@
+/* Flag Studio UI: Export preset and merge-conflict dialogs, apply button, tooltips. */
+
+/* === Export Preset Modal === */
+.export-modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 2050;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+}
+.export-modal.active { display: flex; }
+.export-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 420px;
+    max-width: 92vw;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+}
+.export-header {
+    padding: 16px 18px 10px;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+.export-header .export-target-name {
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    margin-left: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 220px;
+}
+.export-section-label {
+    padding: 8px 18px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+.export-fmt-list {
+    padding: 4px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.export-fmt-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+}
+.export-fmt-row:hover { background: rgba(255, 255, 255, 0.04); }
+.export-fmt-row input[type="radio"] {
+    margin-top: 3px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+.export-fmt-text { flex: 1; min-width: 0; }
+.export-fmt-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+.export-fmt-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    line-height: 1.4;
+}
+.export-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--bg-elevated);
+    border-top: 1px solid var(--border);
+}
+.export-actions .export-dest-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+/* === Merge Conflict Resolver Modal === */
+.merge-modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 2100;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+}
+.merge-modal.active { display: flex; }
+.merge-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: min(900px, 92vw);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+}
+.merge-header {
+    padding: 16px 20px 10px;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+}
+.merge-header .merge-summary {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-dim);
+}
+.merge-bulk-bar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+.merge-body {
+    padding: 16px 20px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 200px;
+}
+.merge-conflict-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    background: var(--bg-elevated);
+}
+.merge-conflict-name {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 6px;
+}
+.merge-sides {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.merge-side {
+    flex: 1 1 280px;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.merge-side[data-picked="1"] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 6px 18px rgba(var(--accent-rgb), 0.18);
+}
+.merge-side-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+.merge-side[data-picked="1"] .merge-side-title { color: var(--accent); }
+.merge-side-row {
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    align-items: baseline;
+    min-width: 0;
+}
+.merge-side-row.diff {
+    background: rgba(255, 215, 0, 0.06);
+    border-left: 2px solid #ffd700;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+.merge-side-key {
+    color: var(--text-dim);
+    flex-shrink: 0;
+    min-width: 64px;
+}
+.merge-side-val {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    overflow-x: auto;
+    white-space: pre;
+    scrollbar-width: thin;
+}
+.merge-cycle-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 100%;
+}
+.merge-cycle-chip {
+    display: inline-block;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.merge-pick-btn {
+    margin-top: auto;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.merge-pick-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--accent-dim);
+}
+.merge-side[data-picked="1"] .merge-pick-btn {
+    background: rgba(var(--accent-rgb), 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.merge-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-elevated);
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+.merge-progress {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 600;
+}
+.merge-nav-buttons {
+    display: flex;
+    gap: 6px;
+}
+.merge-no-conflicts {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+    font-size: 13px;
+}
+/* Apply button: subdued by default, accent only when ready */
+.merge-apply-btn {
+    padding: 6px 18px;
+    font-weight: 600;
+    opacity: 0.55;
+    cursor: not-allowed;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+.merge-apply-btn.ready {
+    opacity: 1;
+    cursor: pointer;
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent);
+    border-color: var(--accent-dim, rgba(var(--accent-rgb), 0.45));
+    box-shadow: 0 0 0 1px var(--accent-dim, rgba(var(--accent-rgb), 0.45)),
+                0 4px 14px rgba(var(--accent-rgb), 0.22);
+}
+.merge-apply-btn.ready:hover {
+    background: rgba(var(--accent-rgb), 0.28);
+    box-shadow: 0 0 0 1px var(--accent),
+                0 6px 18px rgba(var(--accent-rgb), 0.32);
+}
+.merge-apply-btn:disabled {
+    opacity: 0.5;
+    cursor: progress;
+}
+.merge-error-banner {
+    margin: 0 20px 12px;
+    padding: 10px 14px;
+    background: rgba(248, 113, 113, 0.10);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    border-left: 3px solid #f87171;
+    border-radius: 6px;
+    color: #ffb4b4;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+    .merge-side { flex: 1 1 100%; }
+}
+
+/* === Pointer history info tooltip (?) === */
+.info-tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-dim);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    cursor: help;
+    user-select: none;
+}
+.info-tip:hover { color: var(--accent); border-color: var(--accent-dim); }
+.conditional-setting {
+    margin-left: 24px;
+    padding-left: 12px;
+    border-left: 2px solid var(--border);
+    margin-top: 8px;
+}

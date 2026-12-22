@@ -1,0 +1,20 @@
+[package]
+name = "fs-roblox"
+description = "Flag Studio's Roblox integration: install discovery, ClientAppSettings.json writes, the FPS unlocker and the Roblox process."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+fs-core.workspace = true
+fs-win.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,348 @@
+/* Flag Studio UI: Context menus and click catcher. */
+
+/* === Context Menus & Click Catcher (Unified) === */
+#cm-click-catcher {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: none;
+    background: transparent;
+}
+#context-menu,
+.preset-menu {
+    position: fixed;
+    z-index: 10010;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    pointer-events: auto !important;
+}
+#context-menu {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px) saturate(180%);
+    padding: 6px;
+    width: 280px;
+    border-radius: 12px;
+    border: 1px solid var(--border-light);
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.8);
+    gap: 6px;
+}
+#context-menu.visible {
+    display: flex;
+}
+
+#cm-drag-handle .cm-flag-name {
+    overflow-wrap: anywhere;
+}
+.cm-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-left: 4px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-radius: 3px;
+}
+.cm-copy-btn:hover {
+    color: var(--accent);
+    background: var(--bg-hover);
+}
+.cm-copy-btn.copied {
+    color: var(--success);
+}
+.cm-copy-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+    pointer-events: none;
+}
+
+.cm-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    transition: all 0.2s;
+}
+.cm-card:hover {
+    border-color: var(--accent-dim);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+    transform: translateY(-1px);
+}
+
+.cm-row {
+    display: flex;
+    align-items: center;
+    padding: 6px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+    justify-content: space-between;
+}
+.cm-row:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.cm-row-static {
+    display: flex;
+    align-items: center;
+    padding: 6px 12px;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.cm-unapply-action {
+    justify-content: center;
+    gap: 10px;
+    color: var(--text);
+    font-weight: 500;
+    font-size: 11px;
+}
+.cm-status-badge {
+    font-size: 8px;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+}
+.status-active {
+    background: rgba(var(--accent-rgb), 0.1);
+    color: var(--accent);
+    border: 1px solid rgba(var(--accent-rgb), 0.2);
+}
+.status-inactive {
+    background: rgba(248, 113, 113, 0.1);
+    color: var(--error);
+    border: 1px solid rgba(248, 113, 113, 0.2);
+}
+.status-live {
+    background: rgba(0, 150, 255, 0.15);
+    color: #0096ff;
+    border: 1px solid rgba(0, 150, 255, 0.3);
+}
+.config-item.disabled-flag {
+    opacity: 0.5;
+    font-style: italic;
+}
+.config-item.disabled-flag .flag-dot {
+    background: var(--text-dark) !important;
+    box-shadow: none !important;
+    opacity: 0.5;
+}
+.cm-icon-x {
+    font-weight: 900;
+    font-size: 14px;
+    color: var(--error);
+}
+
+.cm-label {
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.cm-lower {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    background: var(--bg-elevated);
+}
+
+.seq-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.seq-item-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 2px 0;
+}
+
+.seq-val {
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--text);
+    cursor: text;
+    min-width: 40px;
+    max-width: 100px;
+    text-align: center;
+    outline: none;
+    overflow-wrap: anywhere;
+    overflow-wrap: anywhere;
+    transition: all 0.2s;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.seq-val:focus {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.1);
+}
+.seq-val:empty::before {
+    content: "Original Val";
+    color: var(--text-dark);
+    font-style: italic;
+    font-size: 9px;
+}
+
+.seq-add {
+    background: rgba(var(--accent-rgb), 0.1);
+    border: 1px dashed var(--accent-dim);
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    user-select: none;
+}
+.seq-add::before,
+.seq-add::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: var(--accent);
+    border-radius: 1px;
+    transform: translate(-50%, -50%);
+}
+.seq-add::before {
+    width: 8px;
+    height: 1.2px;
+}
+.seq-add::after {
+    width: 1.2px;
+    height: 8px;
+}
+
+.seq-add:hover {
+    background: rgba(var(--accent-rgb), 0.2);
+    border-color: var(--accent);
+}
+.seq-add:active {
+    transform: scale(0.95);
+    background: rgba(var(--accent-rgb), 0.3);
+}
+
+.seq-arrow {
+    width: 6px;
+    height: 6px;
+    border-top: 1.5px solid var(--text-dark);
+    border-right: 1.5px solid var(--text-dark);
+    transform: rotate(45deg);
+    margin: 0 4px;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+.delete-val {
+    width: 18px;
+    height: 18px;
+    background: rgba(248, 113, 113, 0.08);
+    border: 1px solid rgba(248, 113, 113, 0.15);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+    position: relative;
+}
+.delete-val::before,
+.delete-val::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 1.2px;
+    background: var(--error);
+    border-radius: 1px;
+    transition: all 0.2s;
+    opacity: 0.6;
+}
+.delete-val::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.delete-val::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.delete-val:hover {
+    background: #c53030;
+    border-color: #9b2c2c;
+}
+.delete-val:hover::before,
+.delete-val:hover::after {
+    background: white;
+    opacity: 1;
+}
+.delete-val:active {
+    transform: scale(0.9);
+    background: #9b2c2c;
+}
+
+.btn-inline {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: all 0.2s;
+}
+.btn-inline:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: var(--accent);
+}
+.btn-inline.listening {
+    background: rgba(255, 204, 0, 0.2);
+    color: var(--warning);
+    border-color: var(--warning);
+    animation: pulse 1s infinite alternate;
+}
+.btn-inline-remove {
+    background: rgba(255, 60, 60, 0.1);
+    border: 1px solid rgba(255, 60, 60, 0.3);
+    color: var(--error);
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.btn-inline-remove:hover {
+    background: rgba(255, 60, 60, 0.3);
+}
+@keyframes pulse {
+    0% {
+        opacity: 1;
+        text-shadow: none;
+        box-shadow: 0 0 5px rgba(255, 204, 0, 0.2);
+    }
+    100% {
+        opacity: 0.8;
+        text-shadow: unset;
+        box-shadow: 0 0 15px rgba(255, 204, 0, 0.8);
+    }
+}

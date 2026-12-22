@@ -1,0 +1,388 @@
+/* Flag Studio UI: Scrollbar and modals: history, confirm, promo, input. */
+
+/* === Scrollbar === */
+::-webkit-scrollbar {
+    width: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--border-light);
+}
+
+/* === History Modal === */
+.history-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(2px);
+}
+.history-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 80%;
+    max-width: 500px;
+    max-height: 80%;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+.history-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+}
+.history-list {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.history-item {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 12px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: border-color 0.2s;
+}
+.history-item:hover {
+    border-color: var(--accent);
+}
+.history-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.history-time {
+    font-size: 11px;
+    color: var(--text-dim);
+}
+.history-action {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 500;
+}
+
+/* === Custom Confirm Modal === */
+.confirm-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.65);
+    /* Above all other modals (preview-modal is 10005) so the
+       confirm dialog is always on top, never hidden behind one. */
+    z-index: 10050;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(3px);
+}
+.confirm-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+}
+.confirm-header {
+    padding: 16px 16px 8px;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--text);
+}
+.confirm-body {
+    padding: 0 16px 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.4;
+}
+.confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--bg-elevated);
+    border-top: 1px solid var(--border);
+}
+
+/* === Community Promo Modal === */
+.promo-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 10001; /* Above input modals */
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+    animation: fadeIn 0.2s ease-out;
+}
+.promo-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 26px 24px 20px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    animation: modalSlideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.promo-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.4px;
+    margin-bottom: 8px;
+}
+.promo-body {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    margin-bottom: 20px;
+}
+.promo-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+.promo-actions .btn {
+    flex: 1 1 130px;
+    min-width: 0;
+    height: auto !important;
+    min-height: 82px;
+    gap: 7px !important;
+    padding: 13px 10px;
+}
+.promo-actions .btn svg {
+    width: 24px;
+    height: 24px;
+}
+.promo-btn-label {
+    font-weight: 800;
+    font-size: 13px;
+    line-height: 1.1;
+}
+.promo-close {
+    margin-top: 16px;
+    padding: 9px 16px;
+    width: 100%;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.promo-close:hover:not(:disabled) {
+    background: var(--bg-hover);
+}
+.promo-close:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.promo-dismiss {
+    margin-top: 10px;
+    background: none;
+    border: none;
+    color: var(--text-dark);
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: underline;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+.promo-dismiss:hover:not(:disabled) {
+    opacity: 1;
+}
+.promo-dismiss:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    text-decoration: none;
+}
+.promo-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 13px;
+    margin-bottom: 14px;
+    border-radius: 999px;
+    background: rgba(255, 209, 102, 0.12);
+    border: 1px solid rgba(255, 209, 102, 0.32);
+    color: #ffd166;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+.promo-stars b {
+    color: #ffe08a;
+    font-weight: 800;
+}
+.promo-star-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+/* One-shot shake that settles into the lifted state (no infinite loop). */
+@keyframes promoBtnPop {
+    0% {
+        transform: translateY(0) rotate(0deg) scale(1);
+    }
+    30% {
+        transform: translateY(-5px) rotate(-2deg) scale(1.03);
+    }
+    55% {
+        transform: translateY(-3px) rotate(1.6deg) scale(1.02);
+    }
+    80% {
+        transform: translateY(-5px) rotate(-0.8deg) scale(1.02);
+    }
+    100% {
+        transform: translateY(-4px) rotate(0deg) scale(1.02);
+    }
+}
+.promo-actions .btn:hover {
+    animation: promoBtnPop 0.45s ease-out forwards;
+}
+
+/* === Premium Input Modal === */
+.input-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 10000; /* Over modal-catcher */
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s ease-out;
+}
+.input-modal-content {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    width: 380px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+    animation: modalSlideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes modalSlideUp {
+    from {
+        transform: translateY(20px) scale(0.95);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+.input-modal-header {
+    padding: 22px 24px 12px;
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--text);
+    letter-spacing: -0.5px;
+}
+.input-modal-body {
+    padding: 8px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.input-modal-body label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: -4px;
+}
+.input-modal-body input[type="text"] {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: var(--font-ui);
+    outline: none;
+    transition: all 0.2s;
+}
+.input-modal-body input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.input-modal-color-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.input-modal-color-row input[type="color"] {
+    width: 50px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: none;
+    cursor: pointer;
+    padding: 2px;
+}
+.input-modal-color-row input[type="text"] {
+    flex: 1;
+}
+
+.input-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 18px 24px;
+    background: var(--bg-hover);
+    border-top: 1px solid var(--border);
+}
+.input-modal-actions .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+}
