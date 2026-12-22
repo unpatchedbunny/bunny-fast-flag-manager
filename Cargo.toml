@@ -6,7 +6,7 @@ default-members = ["crates/fs-core", "crates/fs-service", "crates/fs-roblox", "c
     "crates/fs-live", "crates/fs-fetch", "app/src-tauri"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 rust-version = "1.82"
 license-file = "LICENSE"
