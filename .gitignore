@@ -1,5 +1,30 @@
-/target
-/node_modules
-/app/src-tauri/gen
+# Build output
+/target/
+/app/src-tauri/gen/
 *.pdb
+
+# Dependencies
+/node_modules/
+
+# Logs
+*.log
+
+# Secrets and signing keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+
+# Local tooling
+/.claude/
 CLAUDE.md
+CLAUDE.local.md
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
