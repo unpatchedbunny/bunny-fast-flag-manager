@@ -33,6 +33,7 @@ fn ui_event(app: &AppHandle, e: UiEvent) {
     let payload = match e {
         UiEvent::Refresh => json!({"kind": "refresh"}),
         UiEvent::Killswitch => json!({"kind": "killswitch"}),
+        UiEvent::Settings => json!({"kind": "settings"}),
         UiEvent::ApplyDone { sound } => json!({"kind": "apply_done", "sound": sound}),
     };
     let _ = app.emit("fs-ui", payload);

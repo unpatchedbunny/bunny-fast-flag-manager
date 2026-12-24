@@ -17,7 +17,8 @@ version, set values, save presets, and apply them to the game.
 
 - **Editor**: your flag list, with on/off per flag, key binds, values to cycle
   through, and one *Flags on/off* switch (with a hotkey) that puts every flag
-  back at once.
+  back at once. *Check* tells you what each flag does right now, and why one
+  has no effect.
 - **Browser**: every flag in your Roblox version, with its built-in value, the
   value Roblox's servers set, the value in use, and whether a change applies
   live, at restart, or is ignored. Flags that only the server sets are hidden
@@ -26,7 +27,8 @@ version, set values, save presets, and apply them to the game.
 - **Console**: everything Bunny Fast Flag Manager does, in one log.
 - **FPS Unlocker**: sets the frame rate cap in the running game, right away, and
   puts Roblox's own value back when you turn it off. The cap can also be set in
-  Roblox's settings file instead, for the next time Roblox starts.
+  Roblox's settings file instead, for the next time Roblox starts. *Lower FPS in
+  the background* slows Roblox down while you use another window.
 - **Launch & Apply**: starts Roblox with your flags, and can optionally open
   when you press Play on the website.
 - **Version check**: tells you when your Roblox is behind. Bunny Fast Flag Manager never

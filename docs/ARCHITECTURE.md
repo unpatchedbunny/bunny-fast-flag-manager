@@ -71,11 +71,21 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
   is checked again before each write. Off by default. The cap in Roblox's
   settings file (`fs-roblox::fps`) is a separate switch, kept under the older
   `fps_unlocker_enabled` setting.
+- **Lower FPS in the background** (`fps_background`) uses the same frame
+  limiter. The hotkey thread watches the window in front, so it reacts within
+  50 ms. A client in its first 30 s is left alone, as it may still be loading.
+  Closing the app puts the frame rate back (`Studio::fps_leave`).
+- **Check.** `fs-service/src/check.rs` compares each flag with the running
+  client, `route::route` and Roblox's own value. "Changed back" counts come from
+  the enforcement loop, which leaves out the user's own edits.
 - **No ads or telemetry.** `ads_enabled`/`extended_telemetry` stay in the
   defaults only so settings files round-trip.
 - **Concurrency.** One `parking_lot::Mutex` around the app state; file writes
   are short. Apply runs on its own thread with a run/pending gate so a change
-  made mid-apply is applied right after.
+  made mid-apply is applied right after. An apply that can't open the client
+  is owed: the live loop does it once the client can be read. `RobloxPort::live`
+  asks which client runs on every call, so nothing goes to one that just closed.
+  `fps_gate` lets one thread at a time change the frame limiter.
   Every `api` call runs on a blocking worker, never the UI thread.
 
 ## Build profile

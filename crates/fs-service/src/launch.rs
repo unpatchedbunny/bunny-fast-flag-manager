@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use fs_core::clientapp;
 use fs_core::flags::UserFlag;
@@ -152,11 +152,7 @@ impl Studio {
     }
 
     fn mark_launched(&self, pid: u32) {
-        let mut ls = self.inner.live.lock();
-        ls.seen_pid = Some(pid);
-        ls.seen_at = Some(Instant::now());
-        ls.applied_pid = None;
-        ls.unwritable.clear();
+        self.inner.live.lock().new_client(Some(pid));
     }
 
     fn set_statuses_without_live(&self) {

@@ -21,8 +21,10 @@ pub struct Layout {
 }
 
 const KNOWN: Layout = Layout { delay: 0xB0, jobs: 0xC8, name: 0x18 };
-/// From the job list back to the frame time.
+/// From the job list back to the frame time, and how far apart the two may be
+/// in a layout that isn't known.
 const DELAY_BACK: usize = KNOWN.jobs - KNOWN.delay;
+const DELAY_NEAR: usize = 0x40;
 const JOB_REF: usize = 16;
 const MAX_JOBS: usize = 1024;
 const MAX_ODD_SHARE: f64 = 0.1;
@@ -45,6 +47,16 @@ fn sane(delay: f64) -> bool {
 fn is_cap(delay: f64) -> bool {
     let fps = (1.0 / delay).round();
     (30.0..=10_000.0).contains(&fps) && (delay * fps - 1.0).abs() < 1e-9
+}
+
+/// Which of the values that look like a cap is the frame time: the one as far
+/// from the jobs as in the known layout, else the only one near them. Any other
+/// may be a constant the game needs, such as a physics step.
+fn pick_delay(caps: &[usize], jobs: usize) -> Option<usize> {
+    caps.iter().copied().find(|o| o + DELAY_BACK == jobs).or_else(|| {
+        let mut near = caps.iter().copied().filter(|o| o.abs_diff(jobs) <= DELAY_NEAR);
+        near.next().filter(|_| near.next().is_none())
+    })
 }
 
 fn f64_at(b: &[u8], off: usize) -> f64 {
@@ -107,7 +119,7 @@ impl Session {
     }
 
     /// Where the frame time and the jobs are in `obj`, for a build that moved
-    /// them. `None` when more than one value could be the frame time.
+    /// them. `None` when it isn't clear which value is the frame time.
     fn layout_of(&self, obj: u64) -> Option<Layout> {
         let b = self.target.mem().read(obj, OBJECT_SEARCH, true)?;
         let caps: Vec<usize> = (8..b.len().saturating_sub(7)).step_by(8).filter(|o| is_cap(f64_at(&b, *o))).collect();
@@ -118,11 +130,7 @@ impl Session {
             let list = job_list(&b, jobs)?;
             NAME_SEARCH.step_by(8).find(|n| self.holds_jobs(list, *n)).map(|n| (jobs, n))
         })?;
-        let delay = match caps.as_slice() {
-            [one] => *one,
-            many => many.iter().copied().find(|o| o + DELAY_BACK == jobs)?,
-        };
-        Some(Layout { delay, jobs, name })
+        Some(Layout { delay: pick_delay(&caps, jobs)?, jobs, name })
     }
 
     /// The one global whose target `check` accepts; `None` when there is
@@ -178,7 +186,9 @@ impl Session {
         if f.tried.is_some_and(|t| t.elapsed() < RETRY_EVERY) {
             return None;
         }
-        f.found = self.find_known().or_else(|| self.find_by_shape());
+        // The last find stays: it may only be unreadable right now, and a frame
+        // time under 30 FPS can't be found by shape.
+        f.found = self.find_known().or_else(|| self.find_by_shape()).or(f.found);
         f.tried = Some(Instant::now());
         let (global, l) = f.found?;
         self.scheduler_from(global, l).map(|(obj, d)| (obj, l, d))

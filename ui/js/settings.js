@@ -111,6 +111,12 @@ async function loadSettings() {
             if (Number.isFinite(cap)) fpsCapValue = cap;
             syncFpsCapUI();
         }
+        const fpsBackground = document.getElementById("settings-fps-background");
+        if (fpsBackground) {
+            fpsBackground.checked = s.fps_background === true;
+            fpsBackgroundCap = s.fps_background_cap || 30;
+            syncFpsBackgroundUI();
+        }
 
         const isLight = s.theme === "light";
         document.getElementById("settings-theme").checked = isLight;

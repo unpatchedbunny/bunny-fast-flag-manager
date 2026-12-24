@@ -216,24 +216,29 @@ fn scheduler_session(delay: usize, jobs: usize, name: usize) -> (Session, Fake) 
 #[test]
 fn finds_the_frame_limiter_and_sets_only_it() {
     // Today's layout, then ones a later build could have.
-    for (delay, jobs, name) in [(0xB0, 0xC8, 0x18), (0xC0, 0xD8, 0x18), (0x120, 0x90, 0x28)] {
+    for (delay, jobs, name) in [(0xB0, 0xC8, 0x18), (0xC0, 0xD8, 0x18), (0xB8, 0x90, 0x28)] {
         let (s, fake) = scheduler_session(delay, jobs, name);
         assert_eq!(s.frame_delay(), Some(1.0 / 60.0), "{delay:x} {jobs:x}");
         assert!(s.set_frame_delay(1.0 / 240.0));
         assert_eq!(s.frame_delay(), Some(1.0 / 240.0));
         assert_eq!(u64_at(&fake.0.lock(), 0x2000 + delay), (1.0f64 / 60.0).to_bits(), "the look-alike is untouched");
         assert!(!s.set_frame_delay(0.0));
+        assert!(s.set_frame_delay(0.1));
         fake.0.lock()[0x2910 + name] = 0;
         assert!(!s.set_frame_delay(1.0 / 60.0), "no longer looks like it: not written");
+        fake.0.lock()[0x2910 + name] = 6;
+        assert_eq!(s.frame_delay(), Some(0.1), "does again");
     }
 }
 
 #[test]
 fn leaves_an_unclear_frame_limiter_alone() {
-    let (s, fake) = scheduler_session(0x120, 0x90, 0x18);
-    fake.0.lock()[0x2540..0x2548].copy_from_slice(&(1.0f64 / 144.0).to_le_bytes());
+    let (s, fake) = scheduler_session(0xB8, 0x90, 0x18);
+    fake.0.lock()[0x2480..0x2488].copy_from_slice(&(1.0f64 / 144.0).to_le_bytes());
     assert_eq!(s.frame_delay(), None, "two values could be the frame time");
     assert!(!s.set_frame_delay(1.0 / 240.0));
+    let (s, _) = scheduler_session(0x120, 0x90, 0x18);
+    assert_eq!(s.frame_delay(), None, "the only one, but far from the jobs");
 }
 
 #[test]

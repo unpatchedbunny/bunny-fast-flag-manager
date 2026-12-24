@@ -43,6 +43,8 @@ impl Studio {
             "fps_cap": fps_cap(s),
             "fps_live": s.fps_live(),
             "fps_file": s.fps_file(),
+            "fps_background": s.fps_background().is_some(),
+            "fps_background_cap": s.i64("fps_background_cap", 30),
             "auto_update": s.bool("auto_update", false),
             "auto_launch_enabled": s.bool("auto_launch_enabled", false),
             "reset_target": s.reset_target(),
@@ -78,6 +80,8 @@ impl Studio {
             "wait_for_server_settings" => {
                 Some(format!("[+] Wait for Roblox's server settings before applying: {}", on_off(v == true)))
             }
+            "fps_background" => Some(format!("[+] Lower FPS in the background: {}", on_off(v == true))),
+            "fps_background_cap" => Some(format!("[+] FPS in the background: {v}")),
             _ => None,
         };
         let mut st = self.inner.state.lock();
@@ -86,6 +90,9 @@ impl Studio {
         drop(st);
         if let Some(m) = msg {
             self.console().ok(m);
+        }
+        if key.starts_with("fps_") {
+            self.fps_changed();
         }
         ok
     }
@@ -164,6 +171,7 @@ impl Studio {
         };
         self.fps_apply();
         self.console().log(format!("[*] FPS cap set to {} ({when})", crate::fps::shown(cap)), [150, 180, 150]);
+        self.fps_changed();
         Some(cap)
     }
 
@@ -174,12 +182,13 @@ impl Studio {
         fps_cap(&st.settings)
     }
 
-    /// The cap in the running game; the live loop picks it up within a second.
+    /// The cap in the running game.
     pub fn set_fps_unlocker(&self, enabled: bool) -> bool {
         let cap = crate::fps::shown(self.set_fps_way("fps_live", enabled));
         let msg =
             if enabled { format!("{cap} while Roblox runs") } else { "Roblox's own frame rate comes back".into() };
         self.console().log(format!("[*] FPS Unlocker {} ({msg})", on_off(enabled)), [150, 180, 150]);
+        self.fps_changed();
         self.emit(UiEvent::Refresh);
         enabled
     }
@@ -251,6 +260,7 @@ impl Studio {
             st.presets = fs_core::presets::Presets::load(&self.inner.paths.presets()).0;
             st.known = std::sync::Arc::new(fs_core::known::KnownFlags::default());
         }
+        self.fps_leave();
         self.console().ok(format!("[+] Reset done. Backup: {}", dest.display()));
         self.emit(UiEvent::Refresh);
         json!({"ok": true, "backup_dir": backups.display().to_string()})

@@ -99,9 +99,11 @@ pub fn hide_to_tray(app: &AppHandle, studio: &Studio) -> bool {
     true
 }
 
-/// Save the window and clear ClientAppSettings.json (when that setting is on).
+/// Save the window, take the background frame rate back, and clear
+/// ClientAppSettings.json (when that setting is on).
 pub fn shutdown(app: &AppHandle, studio: &Studio) {
     save_state(app, studio);
+    studio.fps_leave();
     if studio.setting("auto_clear_json").and_then(|v| v.as_bool()).unwrap_or(true) {
         studio.clear_clientapp_json();
     }

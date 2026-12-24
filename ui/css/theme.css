@@ -594,6 +594,9 @@ select:focus-visible {
 .light-theme .fps-presets {
     background: var(--bg-panel);
 }
+.fps-presets.is-disabled {
+    opacity: 0.45;
+}
 .fps-preset {
     border: 0;
     background: transparent;
@@ -680,7 +683,7 @@ select:focus-visible {
     max-width: max(180px, calc(100vw - 460px));
 }
 
-/* Compact: one line each for the header and the action bar. */
+/* Compact: two even rows for the header, one line for the action bar. */
 @container ffmtabs (max-width: 640px) {
     .tab-btn { padding: 6px 10px; }
     .rbx-version { padding: 3px 8px; min-width: 0; }
@@ -691,10 +694,10 @@ select:focus-visible {
 }
 @container ffmeditor (max-width: 640px) {
     .config-panel { margin: 8px 10px 0; }
-    .config-header { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
-    .config-actions-top { flex-wrap: nowrap; min-width: 0; }
+    .config-header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+    .config-actions-top { flex: 1 0 100%; order: 5; margin-left: 0; flex-wrap: nowrap; min-width: 0; }
     #config-sort { max-width: 118px; }
-    #config-search { flex: 1 1 90px; min-width: 60px; }
+    #config-search { flex: 1 1 auto; min-width: 60px; }
     .config-actions-top .btn { padding: 6px 9px; }
     .action-bar { flex-wrap: nowrap; gap: 5px; padding: 8px 10px 10px; }
     .action-bar .btn { padding: 6px 9px; font-size: 11.5px; }
@@ -702,11 +705,8 @@ select:focus-visible {
     .config-footer { padding: 8px 10px; }
     .config-footer .btn { padding: 6px 9px; font-size: 11.5px; }
 }
-/* Narrow: header, footer and action bar each become two even rows. */
+/* Narrow: footer and action bar each become two even rows too. */
 @container ffmeditor (max-width: 510px) {
-    .config-header { flex-wrap: wrap; row-gap: 8px; }
-    .config-actions-top { flex: 1 0 100%; order: 5; margin-left: 0; }
-    #config-search { flex: 1 1 auto; }
     .config-footer { flex-wrap: wrap; row-gap: 8px; }
     .config-footer > .spacer { flex: 0 0 100%; height: 0; }
     .config-footer > .spacer ~ .btn { flex: 1 1 0; justify-content: center; text-align: center; }

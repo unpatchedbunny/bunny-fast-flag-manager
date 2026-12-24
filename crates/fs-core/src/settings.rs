@@ -42,6 +42,8 @@ pub fn defaults() -> Map<String, Value> {
         "fps_unlocker_enabled": true,
         "fps_cap": 9999,
         "fps_live": false,
+        "fps_background": false,
+        "fps_background_cap": 30,
         "close_to_tray": false,
         "hotkeys_focus_only": true,
         "console_collapsed": false,
@@ -155,6 +157,10 @@ impl Settings {
     pub fn fps_unlocker_enabled(&self) -> bool {
         self.fps_live() || self.fps_file()
     }
+    /// The frame rate while another window is in front, when that is limited.
+    pub fn fps_background(&self) -> Option<i64> {
+        self.bool("fps_background", false).then(|| self.i64("fps_background_cap", 30).clamp(5, 60))
+    }
     pub fn reset_target(&self) -> &'static str {
         if self.str("reset_target", "server") == "original" {
             "original"
@@ -218,13 +224,15 @@ pub fn validate_ui_setting(key: &str, value: &Value) -> Option<Value> {
         | "risk_notice_accepted"
         | "console_collapsed"
         | "wait_for_server_settings"
+        | "fps_background"
         | "early_write" => Some(Value::Bool(truthy(value))),
-        "apply_sound_volume" => {
+        "apply_sound_volume" | "fps_background_cap" => {
             let n = value
                 .as_i64()
                 .or_else(|| value.as_f64().map(|f| f as i64))
                 .or_else(|| value.as_str()?.trim().parse().ok())?;
-            Some(json!(n.clamp(0, 100)))
+            let (lo, hi) = if key == "apply_sound_volume" { (0, 100) } else { (5, 60) };
+            Some(json!(n.clamp(lo, hi)))
         }
         "shortcuts" => clean_shortcuts(value).ok().map(Value::Object),
         _ => None,
@@ -284,6 +292,7 @@ mod tests {
     fn ui_setting_allowlist() {
         assert_eq!(validate_ui_setting("tooltips_enabled", &json!(1)), Some(json!(true)));
         assert_eq!(validate_ui_setting("apply_sound_volume", &json!(250)), Some(json!(100)));
+        assert_eq!(validate_ui_setting("fps_background_cap", &json!(1)), Some(json!(5)));
         assert_eq!(validate_ui_setting("apply_sound_volume", &json!("x")), None);
         assert_eq!(validate_ui_setting("auto_apply", &json!(true)), None);
         assert_eq!(

@@ -27,6 +27,7 @@
         }
         if (fn("refreshConfig")) fn("refreshConfig")();
         if (p.kind === "killswitch" && fn("refreshKillswitchUI")) fn("refreshKillswitchUI")();
+        if (p.kind === "settings" && fn("loadSettings")) fn("loadSettings")();
     });
 
     // Frameless window: drag by the title bar, double-click to maximize.

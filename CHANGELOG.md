@@ -8,6 +8,12 @@
 - The Browser's **Server** column no longer takes a game's own value for the server's, and the Console says when a game sets its own flags.
 - **FPS Unlocker** now changes the frame rate in the game you have open, right away. It is off until you turn it on: it changes Roblox's frame limiter, not a flag, so the risk to your account may be higher.
 - The earlier way, for the next time Roblox starts, is now its own switch: **Set the cap in Roblox's settings file**. It stays on or off as you had it.
+- **Lower FPS in the background** (Settings › Performance, off by default): Roblox runs at 10, 15, 30 or 60 FPS while you use another window, and goes back up when you return.
+- **Check** in the Editor tells you what each of your flags does right now: working, overwritten, needs a Roblox restart, no effect, or can't work.
+- A key bound to an FPS flag now switches the FPS cap while a cap is on.
+- Fixed Auto Apply missing the new game when Roblox was closed and opened again within about a second.
+- If the running game can't be read when your flags are applied, they are now applied as soon as it can be.
+- FPS Unlocker is stricter in a Roblox version it doesn't know: it only changes a value it is sure about.
 
 ## 1.1.1
 

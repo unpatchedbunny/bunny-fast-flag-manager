@@ -187,12 +187,11 @@ function configRowHtml(f) {
         ? `<span class="unrecognized-badge" title="${f.is_known === false ? "Not in this Roblox version" : "Not found in the flag list"}">?</span>`
         : "";
 
-    // FPS-cap flags are disabled while the FPS cap is on
-    // (it handles FPS via Roblox's settings file). Show a yellow
-    // "?" and grey the row so it's clear why it isn't applied.
+    // FPS flags are off while the FPS cap is on. Show a yellow "?" and
+    // grey the row so it's clear why one isn't applied.
     const isFpsLocked = fpsCapOn() && isFpsFlag(f.name);
     const fpsHtml = isFpsLocked
-        ? `<span class="unrecognized-badge" title="Not used: the FPS cap in Settings › Performance is on">?</span>`
+        ? `<span class="unrecognized-badge" title="Not used: the FPS cap in Settings › Performance is on${f.bind ? ". Its cycle key switches that cap" : ""}">?</span>`
         : "";
 
     let bindHtml = "";

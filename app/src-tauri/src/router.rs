@@ -180,6 +180,7 @@ pub fn dispatch(app: &AppHandle, studio: &Studio, method: &str, args: &[Value]) 
 
         // Flags
         "get_user_flags" => studio.get_user_flags(),
+        "check_flags" => studio.check_flags(),
         "get_fflag_count" => json!(studio.get_fflag_count(&a.str(0))),
         "get_available_flags" => {
             studio.get_available_flags(&a.str(0), a.i64(1, 0).max(0) as usize, a.i64(2, 300).max(0) as usize)

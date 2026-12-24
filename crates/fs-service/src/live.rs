@@ -78,7 +78,7 @@ pub(crate) fn reset_value(f: &UserFlag, known: &KnownFlags, guess: bool) -> Opti
 }
 
 #[derive(Clone, Copy)]
-struct LoopCfg {
+pub(crate) struct LoopCfg {
     interval: Duration,
     turbo: bool,
     enforce_all: bool,
@@ -90,7 +90,7 @@ impl Studio {
         self.inner.roblox.live(wait)
     }
 
-    fn sync_flag_list(&self, live: &dyn LiveFlags) {
+    pub(crate) fn sync_flag_list(&self, live: &dyn LiveFlags) {
         let have = self.known().build().map(str::to_string);
         if have.as_deref() != Some(live.build()) {
             if let Some(d) = self.inner.roblox.read_flag_list(have.as_deref()) {
@@ -153,6 +153,7 @@ impl Studio {
         let c = match self.live(true) {
             Live::NotRunning => return LiveApply::NotRunning,
             Live::Unavailable(why) => {
+                self.inner.live.lock().owed = true;
                 self.console().warn(format!(
                     "[!] Not written into the running game — {why}. Saved to Roblox's settings file; writing into the game resumes once Bunny Fast Flag Manager has read this Roblox version."
                 ));
@@ -280,7 +281,11 @@ impl Studio {
                 [150, 150, 150],
             );
         }
-        self.inner.live.lock().applied_pid = Some(c.pid());
+        {
+            let mut ls = self.inner.live.lock();
+            ls.applied_pid = Some(c.pid());
+            ls.owed = false;
+        }
         self.lock_live(c);
         LiveApply::Done
     }
@@ -364,6 +369,19 @@ impl Studio {
         }
     }
 
+    /// The client couldn't be opened for the last apply: do it once it can be.
+    pub(crate) fn apply_owed(&self) {
+        let off = self.inner.state.lock().settings.killswitch_active();
+        if off || !self.inner.live.lock().owed || self.inner.apply.lock().running {
+            return;
+        }
+        if let Live::Ready(_) = self.live(false) {
+            self.inner.live.lock().owed = false;
+            self.console().info("[*] The running game can be read now: writing your flags into it...");
+            self.inject_with(false, true);
+        }
+    }
+
     fn fire_scheduled(&self) {
         let due = {
             let mut ls = self.inner.live.lock();
@@ -392,7 +410,10 @@ impl Studio {
     /// Put every flag's original value back in the running client and stop
     /// keeping them set. `None` when Roblox can't be written.
     pub(crate) fn revert_all_live(&self, flags: &[UserFlag]) -> Option<usize> {
-        self.inner.live.lock().applied_pid = None;
+        {
+            let mut ls = self.inner.live.lock();
+            (ls.applied_pid, ls.owed) = (None, false);
+        }
         let Live::Ready(c) = self.live(true) else { return None };
         let known = self.known();
         let mut n = 0;
@@ -420,6 +441,7 @@ impl Studio {
             let mut pid_at: Option<Instant> = None;
             let mut last_log: Option<Instant> = None;
             let mut full_at: Option<Instant> = None;
+            let mut edits = 0;
             loop {
                 let pause = {
                     let Some(inner) = weak.upgrade() else { return };
@@ -439,6 +461,7 @@ impl Studio {
                     if pid_at.is_none_or(|t| t.elapsed() >= PID_CHECK) {
                         pid_at = Some(Instant::now());
                         me.watch_pid();
+                        me.apply_owed();
                         me.fire_scheduled();
                         me.fps_tick();
                         me.fps_live_tick();
@@ -448,7 +471,7 @@ impl Studio {
                     if full {
                         full_at = Some(Instant::now());
                     }
-                    let n = me.enforce(c, full);
+                    let n = me.enforce(c, full, &mut edits);
                     if n > 0 && last_log.is_none_or(|t| t.elapsed() >= ENFORCE_LOG_EVERY) {
                         last_log = Some(Instant::now());
                         me.console().ok(format!("[+] Roblox changed {n} of your flags back — set them again"));
@@ -464,7 +487,7 @@ impl Studio {
         });
     }
 
-    fn loop_cfg(&self) -> LoopCfg {
+    pub(crate) fn loop_cfg(&self) -> LoopCfg {
         let st = self.inner.state.lock();
         let s = &st.settings;
         let secs = s.get("watchdog_interval").and_then(Value::as_f64).unwrap_or(5.0).clamp(0.5, 600.0);
@@ -476,18 +499,14 @@ impl Studio {
         }
     }
 
-    fn watch_pid(&self) {
+    pub(crate) fn watch_pid(&self) {
         let pid = self.inner.roblox.running_pid();
         {
             let mut ls = self.inner.live.lock();
             if ls.seen_pid == pid {
                 return;
             }
-            ls.seen_pid = pid;
-            ls.seen_at = pid.map(|_| Instant::now());
-            ls.applied_pid = None;
-            ls.unwritable.clear();
-            ls.scheduled = None;
+            ls.new_client(pid);
         }
         let Some(pid) = pid else { return };
         let (auto, paused, any, delay) = {
@@ -516,9 +535,11 @@ impl Studio {
     }
 
     // Roblox puts some flags back on its own (dynamic DF flags most of all).
-    // Turbo rewrites only what changed: dynamic flags every 50 ms, the others
-    // on a `full` pass. The watchdog rewrites every interval.
-    fn enforce(&self, cfg: LoopCfg, full: bool) -> usize {
+    // Only those are written again: Turbo looks at dynamic flags every 50 ms
+    // and at the others on a `full` pass, the watchdog at all every interval.
+    // `seen` is the user's last change that a pass took in: the write after a
+    // new one is theirs and isn't counted.
+    pub(crate) fn enforce(&self, cfg: LoopCfg, full: bool, seen: &mut u32) -> usize {
         if self.inner.apply.lock().running {
             return 0;
         }
@@ -528,6 +549,7 @@ impl Studio {
             (applied, ls.unwritable.clone())
         };
         let known = self.known();
+        let edits = self.inner.edits.load(Ordering::Acquire);
         let list: Vec<(String, String, FlagType)> = {
             let st = self.inner.state.lock();
             if st.settings.killswitch_active() {
@@ -553,22 +575,35 @@ impl Studio {
         if c.pid() != applied {
             return 0;
         }
-        let (mut n, mut locked) = (0, Vec::new());
+        let (mut again, mut locked) = (Vec::new(), Vec::new());
         for (name, value, ty) in list {
             if !c.fits(&name, ty) {
                 continue;
             }
-            if cfg.turbo && !should_write(c.read(&name, ty).as_deref(), &value, ty) {
+            let now = c.read(&name, ty);
+            if !should_write(now.as_deref(), &value, ty) {
                 continue;
             }
             match c.write(&name, ty, &value) {
-                LiveWrite::Done => n += 1,
+                LiveWrite::Done if now.is_some() => again.push(name),
+                LiveWrite::Done => {}
                 LiveWrite::JsonOnly(_) | LiveWrite::Stale(_) | LiveWrite::NoAddress => locked.push(name),
                 LiveWrite::Failed(_) => {}
             }
         }
-        if !locked.is_empty() {
-            self.inner.live.lock().unwritable.extend(locked);
+        if *seen != edits || self.inner.edits.load(Ordering::Acquire) != edits {
+            again.clear();
+        }
+        if full || !cfg.enforce_all {
+            *seen = edits;
+        }
+        let n = again.len();
+        if n > 0 || !locked.is_empty() {
+            let mut ls = self.inner.live.lock();
+            ls.unwritable.extend(locked);
+            for name in again {
+                *ls.set_again.entry(name).or_default() += 1;
+            }
         }
         n
     }

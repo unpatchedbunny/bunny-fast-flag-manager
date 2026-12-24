@@ -15,6 +15,7 @@ struct FakeLive {
     mem: Mutex<std::collections::HashMap<String, String>>,
     game: Mutex<std::collections::HashSet<String>>,
     delay: Mutex<Option<f64>>,
+    born: Mutex<Option<std::time::SystemTime>>,
 }
 
 impl LiveFlags for FakeLive {
@@ -25,7 +26,7 @@ impl LiveFlags for FakeLive {
         "version-x"
     }
     fn started(&self) -> Option<std::time::SystemTime> {
-        None
+        *self.born.lock()
     }
     fn has(&self, name: &str) -> bool {
         self.mem.lock().contains_key(fs_core::names::clean_flag_name(name))
@@ -65,6 +66,8 @@ struct FakeRoblox {
     keys: Mutex<std::collections::HashSet<u16>>,
     fg: Mutex<Option<u32>>,
     fps_file: Mutex<Option<i64>>,
+    /// The running client can't be opened.
+    shut: Mutex<bool>,
 }
 
 impl RobloxPort for FakeRoblox {
@@ -101,6 +104,7 @@ impl RobloxPort for FakeRoblox {
     }
     fn live(&self, _wait: bool) -> Live {
         match *self.pid.lock() {
+            Some(_) if *self.shut.lock() => Live::Unavailable("not read yet".into()),
             Some(_) => Live::Ready(self.live.clone()),
             None => Live::NotRunning,
         }
@@ -137,6 +141,14 @@ fn wait_for_apply(r: &Rig, n: usize) {
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("apply did not finish");
+}
+
+fn press(r: &Rig, keys: &[u16]) -> bool {
+    *r.roblox.keys.lock() = keys.iter().copied().collect();
+    let fired = crate::hotkeys::tick_for_test(&r.studio);
+    r.roblox.keys.lock().clear();
+    crate::hotkeys::tick_for_test(&r.studio);
+    fired
 }
 
 #[test]
@@ -319,13 +331,7 @@ fn hotkeys_switch_toggle_and_pause_flags() {
         st.flags[0].unapply_bind = "Ctrl+F7".into();
     }
     r.studio.inner.live.lock().seen_at = Some(std::time::Instant::now() - Duration::from_secs(10));
-    let press = |keys: &[u16]| {
-        *r.roblox.keys.lock() = keys.iter().copied().collect();
-        let fired = crate::hotkeys::tick_for_test(&r.studio);
-        r.roblox.keys.lock().clear();
-        crate::hotkeys::tick_for_test(&r.studio);
-        fired
-    };
+    let press = |keys: &[u16]| press(&r, keys);
     let flag = || r.studio.inner.state.lock().flags[0].clone();
 
     assert!(press(&[0x75]), "F6 switches the bool");
@@ -466,4 +472,113 @@ fn live_fps_holds_the_cap_and_gives_roblox_its_own_back() {
     }
     r.studio.fps_live_tick();
     assert_eq!(delay(), Some(240.0), "Roblox insists: left alone");
+}
+
+#[test]
+fn an_apply_that_could_not_open_the_client_is_done_later() {
+    let r = rig(json!({"auto_apply": false, "layout_version": 3}));
+    let rate = || r.roblox.live.read("Rate", FlagType::Int).unwrap();
+    r.roblox.live.mem.lock().insert("Rate".into(), "15".into());
+    *r.roblox.pid.lock() = Some(7);
+    *r.roblox.shut.lock() = true;
+    r.studio.watch_pid();
+    r.studio.add_flag("DFIntRate", "1");
+    r.studio.inject_user();
+    wait_for_apply(&r, 1);
+    r.studio.apply_owed();
+    assert_eq!(rate(), "15", "still can't be opened");
+    *r.roblox.shut.lock() = false;
+    r.studio.apply_owed();
+    wait_for_apply(&r, 2);
+    assert_eq!(rate(), "1");
+    assert_eq!(r.roblox.written.lock().len(), 1, "the settings file was already saved");
+    assert!(!r.studio.inner.live.lock().owed);
+}
+
+#[test]
+fn only_changes_roblox_made_are_counted() {
+    let r = rig(json!({"auto_apply": false, "layout_version": 3}));
+    r.roblox.live.mem.lock().insert("Rate".into(), "15".into());
+    *r.roblox.pid.lock() = Some(7);
+    r.studio.add_flag("DFIntRate", "1");
+    r.studio.inject_user();
+    wait_for_apply(&r, 1);
+    let (cfg, mut seen) = (r.studio.loop_cfg(), 0);
+    let mut pass = || r.studio.enforce(cfg, true, &mut seen);
+    assert_eq!(pass(), 0);
+    r.roblox.live.write("Rate", FlagType::Int, "15");
+    assert_eq!(pass(), 1);
+    r.studio.update_flag("DFIntRate", "2");
+    assert_eq!(pass(), 0, "the user's own change");
+    assert_eq!(r.roblox.live.read("Rate", FlagType::Int).as_deref(), Some("2"));
+
+    let names = ["Rate".to_string()].into_iter().chain((0..600).map(|i| format!("Pad{i}")));
+    let (flags, meta): (Map<_, _>, Map<_, _>) =
+        names.map(|n| ((n.clone(), json!(0x1000)), (n, json!(["DFInt", "15"])))).unzip();
+    assert!(r.studio.use_flag_list(&json!({"build": "version-x", "flags": flags, "meta": meta})));
+    r.studio.add_flag("DFIntGone", "1");
+    let rows = r.studio.check_flags()["rows"].clone();
+    assert_eq!((&rows[0]["state"], &rows[1]["state"]), (&json!("works"), &json!("missing")), "{rows}");
+    assert!(rows[0]["note"].as_str().unwrap().contains("back once"), "{rows}");
+}
+
+#[test]
+fn the_background_frame_rate_follows_the_window() {
+    let settings = json!({"fps_unlocker_enabled": false, "fps_cap": 200, "fps_background": true});
+    let r = rig(settings.clone());
+    let now = |r: &Rig| r.roblox.live.delay.lock().map(|d| (1.0 / d).round()).unwrap();
+    let fps = |r: &Rig, front: bool| {
+        *r.roblox.fg.lock() = Some(if front { 7 } else { 99 });
+        r.studio.fps_live_tick();
+        now(r)
+    };
+    *r.roblox.pid.lock() = Some(7);
+    *r.roblox.live.delay.lock() = Some(1.0 / 144.0);
+    *r.roblox.live.born.lock() = Some(std::time::SystemTime::now());
+    assert_eq!(fps(&r, false), 144.0, "still loading");
+    *r.roblox.live.born.lock() = None;
+    assert_eq!([fps(&r, true), fps(&r, false), fps(&r, true)], [144.0, 30.0, 144.0]);
+    r.studio.set_fps_unlocker(true);
+    assert_eq!([fps(&r, true), fps(&r, false), fps(&r, true)], [200.0, 30.0, 200.0]);
+    fps(&r, false);
+    r.studio.set_fps_unlocker(false);
+    assert_eq!([now(&r), fps(&r, true)], [30.0, 144.0], "Roblox's own once it is in front");
+    fps(&r, false);
+    r.studio.save_setting("fps_background", &json!(false));
+    assert_eq!(now(&r), 144.0, "off: back at once");
+    r.studio.save_setting("fps_background", &json!(true));
+    r.studio.save_setting("fps_background_cap", &json!(10));
+    assert_eq!(now(&r), 10.0);
+    r.studio.fps_leave();
+    assert_eq!([now(&r), fps(&r, false)], [144.0, 144.0], "the app is closing: nothing is lowered any more");
+
+    let r = rig(settings);
+    *r.roblox.pid.lock() = Some(7);
+    *r.roblox.live.delay.lock() = Some(1.0 / 30.0);
+    *r.roblox.fps_file.lock() = Some(120);
+    assert_eq!(fps(&r, true), 120.0, "left lowered by a copy that crashed");
+}
+
+#[test]
+fn the_fps_flags_key_switches_the_cap() {
+    let r = rig(
+        json!({"auto_apply": false, "layout_version": 3, "fps_unlocker_enabled": false, "fps_live": true, "fps_cap": 240}),
+    );
+    let fps = || r.roblox.live.delay.lock().map(|d| (1.0 / d).round()).unwrap();
+    r.roblox.live.mem.lock().insert("TaskSchedulerTargetFps".into(), "0".into());
+    *r.roblox.pid.lock() = Some(7);
+    *r.roblox.fg.lock() = Some(7);
+    *r.roblox.live.delay.lock() = Some(1.0 / 60.0);
+    r.studio.add_flag("DFIntTaskSchedulerTargetFps", "120");
+    r.studio.inner.state.lock().flags[0].bind = "F6".into();
+    r.studio.inner.live.lock().seen_at = Some(std::time::Instant::now() - Duration::from_secs(10));
+    let next = || {
+        assert!(press(&r, &[0x75]));
+        fps()
+    };
+    assert_eq!([next(), next()], [60.0, 240.0], "60 FPS and back");
+    r.studio.inner.state.lock().flags[0].cycle_states = vec![json!("10"), json!(144)];
+    assert_eq!([next(), next(), next()], [30.0, 144.0, 30.0], "its own cycle values");
+    assert_eq!(r.roblox.live.read("TaskSchedulerTargetFps", FlagType::Int).as_deref(), Some("0"), "not the flag");
+    assert!(r.events.lock().contains(&UiEvent::Settings));
 }

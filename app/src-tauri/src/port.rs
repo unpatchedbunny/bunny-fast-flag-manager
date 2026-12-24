@@ -16,8 +16,6 @@ use fs_service::{EarlyPlan, Live, LiveFlags, LiveWrite, LockResult, RobloxPort};
 use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 
-/// How long a live session is trusted before checking Roblox still runs.
-const PID_RECHECK: Duration = Duration::from_secs(1);
 /// How long a failed open is remembered before trying again.
 const RETRY_OPEN: Duration = Duration::from_secs(5);
 const READ_WAIT: Duration = Duration::from_secs(30);
@@ -32,7 +30,7 @@ pub struct SystemRoblox {
     install: Option<Install>,
     dumper: Arc<Dumper>,
     console: Arc<Console>,
-    live: Mutex<Option<(Arc<LiveSession>, Instant)>>,
+    live: Mutex<Option<Arc<LiveSession>>>,
     failed: Mutex<Option<(u32, String, Instant)>>,
     /// The flags in the exe of a build whose running client couldn't be read.
     exe_list: Mutex<Option<(String, Option<Arc<Value>>)>>,
@@ -329,20 +327,15 @@ impl RobloxPort for SystemRoblox {
         fs_win::foreground_pid()
     }
     fn live(&self, wait: bool) -> Live {
-        if let Some((s, at)) = self.live.lock().as_ref() {
-            if at.elapsed() < PID_RECHECK {
-                return Live::Ready(s.clone());
-            }
-        }
+        // Asked every time: a new client can start the moment the last one closes.
         let Some(pid) = process::running_pid() else {
             *self.live.lock() = None;
             return Live::NotRunning;
         };
         {
             let mut cur = self.live.lock();
-            match cur.as_mut() {
-                Some((s, at)) if s.s.pid() == pid && !(s.partial && !self.dumper.has_failed(pid)) => {
-                    *at = Instant::now();
+            match cur.as_ref() {
+                Some(s) if s.s.pid() == pid && !(s.partial && !self.dumper.has_failed(pid)) => {
                     return Live::Ready(s.clone());
                 }
                 _ => *cur = None,
@@ -356,7 +349,7 @@ impl RobloxPort for SystemRoblox {
         match self.open_live(pid, wait) {
             Ok(s) => {
                 *self.failed.lock() = None;
-                *self.live.lock() = Some((s.clone(), Instant::now()));
+                *self.live.lock() = Some(s.clone());
                 Live::Ready(s)
             }
             Err(why) => {

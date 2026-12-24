@@ -49,7 +49,7 @@ function syncFpsCapUI() {
         if (document.activeElement !== input && !fpsCapHold) input.value = fpsCapValue;
         input.setAttribute("aria-valuenow", String(fpsCapValue));
     }
-    document.querySelectorAll(".fps-preset").forEach((b) => {
+    document.querySelectorAll("#fps-cap-row .fps-preset").forEach((b) => {
         const on = Number(b.dataset.fps) === fpsCapValue;
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -105,7 +105,7 @@ function fpsCapNudge(delta) {
     if (!input) return;
     const v = Math.max(FPS_CAP_MIN, Math.min(FPS_CAP_MAX, fpsCapShown() + delta));
     input.value = v;
-    document.querySelectorAll(".fps-preset").forEach((b) =>
+    document.querySelectorAll("#fps-cap-row .fps-preset").forEach((b) =>
         b.classList.toggle("active", Number(b.dataset.fps) === v));
 }
 
@@ -196,6 +196,39 @@ function fpsWayChanged() {
     syncFpsCapUI();
     // Re-render the editor so FPS-flag badges/greying update now.
     if (typeof refreshConfig === "function") refreshConfig();
+}
+
+// Lower FPS in the background: its own switch and frame rate.
+let fpsBackgroundCap = 30;
+
+function syncFpsBackgroundUI() {
+    const on = document.getElementById("settings-fps-background").checked;
+    const group = document.getElementById("fps-background-presets");
+    group.classList.toggle("is-disabled", !on);
+    group.querySelectorAll(".fps-preset").forEach((b) => {
+        const active = Number(b.dataset.fps) === fpsBackgroundCap;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+}
+
+async function setFpsBackground(on, inputEl) {
+    await setBoolSetting("fps_background", on, inputEl);
+    syncFpsBackgroundUI();
+}
+
+async function setFpsBackgroundCap(v) {
+    const prev = fpsBackgroundCap;
+    fpsBackgroundCap = v;
+    syncFpsBackgroundUI();
+    try {
+        if ((await studioBridge.api.save_setting("fps_background_cap", v)) === false) throw new Error("refused");
+    } catch (e) {
+        console.error(e);
+        fpsBackgroundCap = prev;
+        syncFpsBackgroundUI();
+        showToast("Setting not saved: " + errText(e), { type: "error" });
+    }
 }
 
 // Automatic Launch: opt-in registration of Bunny Fast Flag Manager as the Play handler.

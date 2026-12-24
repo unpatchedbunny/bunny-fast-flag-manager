@@ -28,6 +28,8 @@ struct Keys {
     ks_key: Option<u16>,
     last_trigger: Option<Instant>,
     last_idle_log: Option<Instant>,
+    /// Whether Roblox was in front, for the background frame rate.
+    front: Option<bool>,
     hints: HashMap<String, Instant>,
 }
 
@@ -53,7 +55,9 @@ impl Studio {
             loop {
                 std::thread::sleep(TICK);
                 let Some(inner) = weak.upgrade() else { return };
-                if (Studio { inner }).hotkey_tick(&mut keys) {
+                let me = Studio { inner };
+                me.fps_watch_front(&mut keys.front);
+                if me.hotkey_tick(&mut keys) {
                     std::thread::sleep(AFTER_TRIGGER);
                 }
             }
@@ -154,7 +158,7 @@ impl Studio {
             Live::Ready(c) => Some(c),
             _ => None,
         };
-        let (mut changed, mut fired) = (false, false);
+        let (mut changed, mut fired, mut fps_states) = (false, false, None);
         let mut log: Vec<(String, [u8; 3])> = Vec::new();
         {
             let mut st = self.inner.state.lock();
@@ -163,7 +167,9 @@ impl Studio {
                 let Some(f) = st.flags.get_mut(i) else { continue };
                 let name = f.name.clone();
                 let ty = live_type(f);
-                let writable = live.as_ref().filter(|c| !is_log(&name, &known) && c.fits(&name, ty));
+                // While an FPS cap is on, it sets the frame rate and not this flag.
+                let for_cap = fps_on && is_fps_flag(&name);
+                let writable = live.as_ref().filter(|c| !for_cap && !is_log(&name, &known) && c.fits(&name, ty));
                 if toggle {
                     changed = true;
                     fired = true;
@@ -188,16 +194,12 @@ impl Studio {
                 if !bind || !f.enabled {
                     continue;
                 }
+                if for_cap {
+                    fps_states = Some(f.cycle_states.iter().map(json_to_text).collect::<Vec<_>>());
+                    fired = true;
+                    continue;
+                }
                 let next = if name == FPS_FLAG {
-                    if fps_on && is_fps_flag(&name) {
-                        log.push((
-                            "[HOTKEY] FPS is handled by the FPS unlocker — turn it off in Settings › Performance to use this bind"
-                                .into(),
-                            [255, 200, 100],
-                        ));
-                        fired = true;
-                        continue;
-                    }
                     if f.value == "10" { "9999" } else { "10" }.to_string()
                 } else if !f.cycle_states.is_empty() {
                     let states: Vec<String> = f.cycle_states.iter().map(json_to_text).collect();
@@ -238,6 +240,9 @@ impl Studio {
         }
         for (line, color) in log {
             self.console().log(line, color);
+        }
+        if let Some(states) = fps_states {
+            self.switch_fps_cap(&states);
         }
         if changed {
             self.save_flags();

@@ -343,6 +343,24 @@
                                     />
                                     <button
                                         class="btn btn-subtle"
+                                        onclick="openCheck()"
+                                        title="See what each of your flags does right now"
+                                        style="
+                                            padding: 4px 10px;
+                                            font-size: 11px;
+                                            display: flex;
+                                            align-items: center;
+                                            justify-content: center;
+                                            gap: 6px;
+                                        "
+                                    >
+                                        <span style="font-size: 12px"
+                                            >&#x2713;</span
+                                        >
+                                        Check
+                                    </button>
+                                    <button
+                                        class="btn btn-subtle"
                                         onclick="showHistory()"
                                         style="
                                             padding: 4px 10px;
@@ -1067,7 +1085,7 @@
                             <div class="settings-row fps-cap-row" id="fps-cap-row">
                                 <div class="settings-text">
                                     <span class="settings-label">FPS cap</span>
-                                    <span class="settings-hint">30 to 9999 (Unlimited). While a cap is set here, FPS flags are turned off.</span>
+                                    <span class="settings-hint">30 to 9999 (Unlimited). While a cap is set here, FPS flags are turned off, and a key you bound to one switches this cap.</span>
                                 </div>
                                 <div class="fps-cap-controls">
                                     <div class="fps-presets" role="group" aria-label="FPS cap presets">
@@ -1115,6 +1133,27 @@
                                 <div class="settings-text">
                                     <span class="settings-label">Set the cap in Roblox&rsquo;s settings file</span>
                                     <span class="settings-hint">Applies the next time Roblox starts. Works with or without FPS Unlocker, and doesn&rsquo;t touch the running game.</span>
+                                </div>
+                            </div>
+                            <div class="settings-row fps-cap-row" id="fps-background-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-fps-background"
+                                        aria-label="Lower FPS in the background"
+                                        onchange="setFpsBackground(this.checked, this)"
+                                    />
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">Lower FPS in the background</span>
+                                    <span class="settings-hint">While you use another window, Roblox runs at this frame rate, for less heat and GPU load. It goes back up when you return to the game. Works with or without FPS Unlocker, and changes the same frame limiter.</span>
+                                </div>
+                                <div class="fps-presets" id="fps-background-presets" role="group" aria-label="FPS in the background">
+                                    <button type="button" class="fps-preset" data-fps="10" onclick="setFpsBackgroundCap(10)">10</button>
+                                    <button type="button" class="fps-preset" data-fps="15" onclick="setFpsBackgroundCap(15)">15</button>
+                                    <button type="button" class="fps-preset" data-fps="30" onclick="setFpsBackgroundCap(30)">30</button>
+                                    <button type="button" class="fps-preset" data-fps="60" onclick="setFpsBackgroundCap(60)">60</button>
                                 </div>
                             </div>
                         </div>
@@ -1576,6 +1615,21 @@
             </div>
         </div>
 
+        <!-- Check My Flags Modal -->
+        <div class="history-modal" id="check-modal" onclick="if (event.target === this) closeCheck();">
+            <div class="history-content check-content" role="dialog" aria-modal="true" aria-labelledby="check-title">
+                <div class="history-header">
+                    <span id="check-title">Check My Flags</span>
+                    <div style="display: flex; gap: 8px">
+                        <button class="btn btn-subtle" id="check-again" style="padding: 4px 12px" onclick="runCheck()">Check Again</button>
+                        <button class="btn btn-subtle" style="padding: 4px 12px" onclick="closeCheck()">Close</button>
+                    </div>
+                </div>
+                <div class="check-summary" id="check-summary" aria-live="polite"></div>
+                <div class="history-list" id="check-list"></div>
+            </div>
+        </div>
+
         <!-- Export Preset Modal -->
         <div class="export-modal" id="export-modal" onclick="if(event.target === this) closeExportModal();">
           <div class="export-content" role="dialog" aria-modal="true" aria-labelledby="export-title">
@@ -1850,6 +1904,7 @@
         <script src="js/scheduled-apply.js"></script>
         <script src="js/sidebar.js"></script>
         <script src="js/editor.js"></script>
+        <script src="js/check.js"></script>
         <script src="js/context-menu.js"></script>
         <script src="js/actions.js"></script>
         <script src="js/presets.js"></script>

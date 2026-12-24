@@ -1,6 +1,7 @@
 //! Use cases behind every UI action. The Tauri layer only decodes arguments
 //! and forwards here; Roblox is reached through [`RobloxPort`] so tests use a fake.
 
+mod check;
 mod flags;
 mod fps;
 mod hotkeys;
@@ -10,8 +11,8 @@ mod presets;
 mod server;
 mod settings;
 
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -160,6 +161,8 @@ pub enum UiEvent {
     Refresh,
     /// The Flags on/off switch changed.
     Killswitch,
+    /// A setting was changed outside the Settings tab (a hotkey).
+    Settings,
     /// An apply finished; `sound` = play the apply chime.
     ApplyDone { sound: bool },
 }
@@ -192,6 +195,10 @@ struct Inner {
     last_pid: Mutex<Option<u32>>,
     needs_refresh: AtomicBool,
     live: Mutex<LiveState>,
+    /// Goes up with every change of the user's flags.
+    edits: AtomicU32,
+    /// One change of the frame limiter at a time; true once the app is closing.
+    fps_gate: Mutex<bool>,
     live_loop: AtomicBool,
     hotkeys: AtomicBool,
     hotkeys_inhibited: AtomicBool,
@@ -203,14 +210,31 @@ struct Inner {
 struct LiveState {
     /// The client the last apply wrote to; the loop enforces only there.
     applied_pid: Option<u32>,
+    /// The last apply couldn't open the client: done again once it can be.
+    owed: bool,
     /// Flags whose address can't be written (locked page): not retried.
     unwritable: HashSet<String>,
+    /// How often each flag was set again after Roblox changed it.
+    set_again: HashMap<String, u32>,
     seen_pid: Option<u32>,
     seen_at: Option<std::time::Instant>,
     /// Scheduled Apply: the client and when its apply is due.
     scheduled: Option<(u32, std::time::Instant)>,
     relock_at: Option<std::time::Instant>,
     fps: fps::FpsFile,
+}
+
+impl LiveState {
+    /// Start over for the client that runs now.
+    fn new_client(&mut self, pid: Option<u32>) {
+        self.seen_pid = pid;
+        self.seen_at = pid.map(|_| std::time::Instant::now());
+        self.applied_pid = None;
+        self.owed = false;
+        self.unwritable.clear();
+        self.set_again.clear();
+        self.scheduled = None;
+    }
 }
 
 #[derive(Clone)]
@@ -256,6 +280,8 @@ impl Studio {
                 last_pid: Mutex::new(None),
                 needs_refresh: AtomicBool::new(false),
                 live: Mutex::default(),
+                edits: AtomicU32::new(0),
+                fps_gate: Mutex::new(false),
                 live_loop: AtomicBool::new(false),
                 hotkeys: AtomicBool::new(false),
                 hotkeys_inhibited: AtomicBool::new(false),
@@ -327,6 +353,7 @@ impl Studio {
     }
 
     fn save_flags(&self) {
+        self.inner.edits.fetch_add(1, Ordering::AcqRel);
         let flags = self.inner.state.lock().flags.clone();
         if let Err(e) = fs_core::flags::save(&self.inner.paths.user_flags(), &flags) {
             self.console().error(format!("[-] Failed to save flags: {e}"));
