@@ -4,6 +4,7 @@
 
 pub mod early;
 mod lock;
+mod sched;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -114,6 +115,7 @@ pub struct Session {
     rewalk: Mutex<Rewalk>,
     /// Kind byte address → the descriptor's value pointer, set by [`Session::lock`].
     locks: Mutex<HashMap<u64, u64>>,
+    sched: Mutex<sched::Finder>,
     // Every write, and the read a text write decides on, goes through here so
     // two threads never write the same flag at once.
     lock: Mutex<()>,
@@ -176,6 +178,7 @@ impl Session {
             rewalk_wanted: AtomicBool::new(false),
             rewalk: Mutex::new(Rewalk { at: Instant::now(), count: 0, early: 0 }),
             locks: Mutex::new(HashMap::new()),
+            sched: Mutex::default(),
             lock: Mutex::new(()),
         };
         s.add_text_slots();
@@ -232,6 +235,11 @@ impl Session {
             self.rewalk_wanted.store(false, Ordering::Release);
         }
         self.add_text_slots()
+    }
+
+    /// Clean names of the flags the game being played sets to its own values.
+    pub fn game_flags(&self) -> HashSet<String> {
+        fs_dumper::game_flags(self.target.mem(), self.base, &self.walk)
     }
 
     fn missing(&self, name: &str) {

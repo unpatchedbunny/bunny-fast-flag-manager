@@ -2,7 +2,8 @@
 //!
 //! A live read is the server's value only for a flag that wasn't in
 //! ClientAppSettings.json when this client started, isn't in the user's list,
-//! and that Bunny Fast Flag Manager hasn't written in this client. Such reads are kept in
+//! that Bunny Fast Flag Manager hasn't written in this client, and that the game being
+//! played doesn't set to its own value. Such reads are kept in
 //! `server_values.json`, so the Browser shows them later and while Roblox is
 //! closed. Nothing here touches the network.
 
@@ -40,6 +41,8 @@ pub(crate) struct Server {
     since: Option<SystemTime>,
     /// Clean names whose live value is not the server's in this session.
     touched: HashSet<String>,
+    /// Clean names the game being played sets to its own values.
+    game: HashSet<String>,
     loaded: HashMap<u32, &'static str>,
     snap_pid: Option<u32>,
     pub(crate) cover: Option<((usize, bool, bool, u64), Value)>,
@@ -56,6 +59,7 @@ impl Server {
             pid: None,
             since: None,
             touched: HashSet::new(),
+            game: HashSet::new(),
             loaded: HashMap::new(),
             snap_pid: None,
             cover: None,
@@ -180,6 +184,7 @@ impl Studio {
     /// has run long enough to hold its server values.
     pub(crate) fn server_context(&self, live: &Arc<dyn LiveFlags>, users: impl Iterator<Item = String>) -> bool {
         self.server_session(&**live);
+        self.note_game_flags(&**live);
         self.inner.server.lock().touched.extend(users);
         let settled = self.server_age() >= SETTLE;
         if settled {
@@ -189,7 +194,35 @@ impl Studio {
     }
 
     pub(crate) fn is_server_read(&self, live: &dyn LiveFlags, clean: &str) -> bool {
-        !self.inner.server.lock().touched.contains(clean) && !live.was_written(clean)
+        let s = self.inner.server.lock();
+        !s.touched.contains(clean) && !s.game.contains(clean) && !live.was_written(clean)
+    }
+
+    /// Keep up with the flags the game being played sets, and say so when
+    /// they change.
+    pub(crate) fn note_game_flags(&self, live: &dyn LiveFlags) {
+        let now = live.game_flags();
+        {
+            let mut s = self.inner.server.lock();
+            if s.game == now {
+                return;
+            }
+            s.game.clone_from(&now);
+        }
+        if now.is_empty() {
+            self.console().info("[*] Left the game that sets its own flag values");
+            return;
+        }
+        let mut names: Vec<&str> = now.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        let more = names.len().saturating_sub(5);
+        let more = if more > 0 { format!(", +{more}") } else { String::new() };
+        let mine = self.inner.state.lock().flags.iter().filter(|f| f.enabled && now.contains(f.clean_name())).count();
+        self.console().info(format!(
+            "[*] This game sets its own value for {} flag(s): {}{more} ({mine} of them in your list)",
+            names.len(),
+            names[..names.len().min(5)].join(", ")
+        ));
     }
 
     /// The Browser's Server column: (value, "live" | "saved", seen).
@@ -242,7 +275,8 @@ impl Studio {
         let me = self.clone();
         std::thread::spawn(move || {
             let known = me.known();
-            let (mut seen, mut new) = (0, 0);
+            let mut game = live.game_flags();
+            let mut read = Vec::new();
             for (i, full) in known.names().iter().enumerate() {
                 if i % 500 == 0 && me.inner.roblox.running_pid() != Some(live.pid()) {
                     break;
@@ -252,12 +286,15 @@ impl Studio {
                 if !me.is_server_read(&*live, clean) {
                     continue;
                 }
-                let Some(v) = live.read(full, ty) else { continue };
-                seen += 1;
-                if me.inner.server.lock().remember(clean, &v) {
-                    new += 1;
+                if let Some(v) = live.read(full, ty) {
+                    read.push((clean, v));
                 }
             }
+            // A game may have been joined or left during the reads.
+            game.extend(live.game_flags());
+            read.retain(|(clean, _)| !game.contains(*clean));
+            let seen = read.len();
+            let new = read.iter().filter(|(clean, v)| me.inner.server.lock().remember(clean, v)).count();
             me.server_flush(true);
             if seen > 0 {
                 me.console().log(

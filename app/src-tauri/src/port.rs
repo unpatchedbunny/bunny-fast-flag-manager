@@ -399,4 +399,13 @@ impl LiveFlags for LiveSession {
         }
         n
     }
+    fn game_flags(&self) -> HashSet<String> {
+        self.s.game_flags()
+    }
+    fn frame_delay(&self) -> Option<f64> {
+        self.s.frame_delay()
+    }
+    fn set_frame_delay(&self, delay: f64) -> bool {
+        self.s.set_frame_delay(delay)
+    }
 }

@@ -21,6 +21,9 @@ use crate::server::{Loaded, SETTLE as SERVER_SETTLE};
 
 const RELOCK_EVERY: Duration = Duration::from_secs(30);
 const TURBO_TICK: Duration = Duration::from_millis(50);
+/// Turbo checks flags that aren't dynamic this often: Roblox changes them
+/// only when a game with its own values is joined or left.
+const TURBO_FULL: Duration = Duration::from_millis(500);
 const PID_CHECK: Duration = Duration::from_secs(1);
 const SETTINGS_RELOAD: Duration = Duration::from_secs(3);
 const ENFORCE_LOG_EVERY: Duration = Duration::from_secs(60);
@@ -350,6 +353,7 @@ impl Studio {
                 }
             }
             self.log_found(c.rewalk());
+            self.note_game_flags(&*c);
         }
     }
 
@@ -415,6 +419,7 @@ impl Studio {
             let mut cfg: Option<(LoopCfg, Instant)> = None;
             let mut pid_at: Option<Instant> = None;
             let mut last_log: Option<Instant> = None;
+            let mut full_at: Option<Instant> = None;
             loop {
                 let pause = {
                     let Some(inner) = weak.upgrade() else { return };
@@ -436,9 +441,14 @@ impl Studio {
                         me.watch_pid();
                         me.fire_scheduled();
                         me.fps_tick();
+                        me.fps_live_tick();
                         me.upkeep();
                     }
-                    let n = me.enforce(c);
+                    let full = c.enforce_all && (!c.turbo || full_at.is_none_or(|t| t.elapsed() >= TURBO_FULL));
+                    if full {
+                        full_at = Some(Instant::now());
+                    }
+                    let n = me.enforce(c, full);
                     if n > 0 && last_log.is_none_or(|t| t.elapsed() >= ENFORCE_LOG_EVERY) {
                         last_log = Some(Instant::now());
                         me.console().ok(format!("[+] Roblox changed {n} of your flags back — set them again"));
@@ -506,9 +516,9 @@ impl Studio {
     }
 
     // Roblox puts some flags back on its own (dynamic DF flags most of all).
-    // Turbo rewrites only what changed, every 50 ms; the watchdog rewrites
-    // every interval.
-    fn enforce(&self, cfg: LoopCfg) -> usize {
+    // Turbo rewrites only what changed: dynamic flags every 50 ms, the others
+    // on a `full` pass. The watchdog rewrites every interval.
+    fn enforce(&self, cfg: LoopCfg, full: bool) -> usize {
         if self.inner.apply.lock().running {
             return 0;
         }
@@ -531,7 +541,7 @@ impl Studio {
                         && !skip.contains(&f.name)
                         && !is_log(&f.name, &known)
                         && !(cfg.fps_on && is_fps_flag(&f.name))
-                        && ((cfg.enforce_all && !cfg.turbo) || is_dynamic(&f.name, &known))
+                        && (full || is_dynamic(&f.name, &known))
                 })
                 .map(|f| (f.name.clone(), f.value.clone(), live_type(f)))
                 .collect()

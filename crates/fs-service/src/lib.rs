@@ -55,6 +55,17 @@ pub trait LiveFlags: Send + Sync {
     fn rewalk(&self) -> usize {
         0
     }
+    /// Clean names of the flags the game being played sets to its own values.
+    fn game_flags(&self) -> HashSet<String> {
+        HashSet::new()
+    }
+    /// Seconds between frames Roblox aims for. None: not found.
+    fn frame_delay(&self) -> Option<f64> {
+        None
+    }
+    fn set_frame_delay(&self, _delay: f64) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, Default)]

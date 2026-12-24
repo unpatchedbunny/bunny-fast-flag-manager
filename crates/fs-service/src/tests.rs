@@ -13,6 +13,8 @@ use crate::{Live, LiveFlags, LiveWrite, RobloxPort, Studio, UiEvent};
 #[derive(Default)]
 struct FakeLive {
     mem: Mutex<std::collections::HashMap<String, String>>,
+    game: Mutex<std::collections::HashSet<String>>,
+    delay: Mutex<Option<f64>>,
 }
 
 impl LiveFlags for FakeLive {
@@ -42,6 +44,15 @@ impl LiveFlags for FakeLive {
             }
             None => LiveWrite::NoAddress,
         }
+    }
+    fn game_flags(&self) -> std::collections::HashSet<String> {
+        self.game.lock().clone()
+    }
+    fn frame_delay(&self) -> Option<f64> {
+        *self.delay.lock()
+    }
+    fn set_frame_delay(&self, delay: f64) -> bool {
+        self.delay.lock().replace(delay).is_some()
     }
 }
 
@@ -382,4 +393,68 @@ fn fps_cap_survives_roblox_and_comes_back_off() {
     *r.roblox.fps_file.lock() = Some(9999);
     r.studio.fps_tick();
     assert_eq!(*r.roblox.fps_file.lock(), Some(60), "Roblox saved the old cap on exit: off still wins");
+}
+
+#[test]
+fn turbo_also_keeps_flags_that_are_not_dynamic() {
+    let r = rig(json!({"auto_apply": false, "layout_version": 3, "enforcement_mode": "turbo"}));
+    r.roblox.live.mem.lock().insert("Shadows".into(), "true".into());
+    *r.roblox.pid.lock() = Some(7);
+    r.studio.add_flag("FFlagShadows", "false");
+    r.studio.start_live_loop();
+    std::thread::sleep(Duration::from_millis(100));
+    r.studio.inject_user();
+    wait_for_apply(&r, 1);
+    r.roblox.live.write("Shadows", FlagType::Bool, "true");
+    let t0 = std::time::Instant::now();
+    while r.roblox.live.read("Shadows", FlagType::Bool).as_deref() != Some("false") {
+        assert!(t0.elapsed() < Duration::from_secs(3), "the game's value was left in place");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_games_own_value_is_not_kept_as_the_servers() {
+    let r = rig(json!({"auto_apply": false}));
+    let live: Arc<dyn LiveFlags> = r.roblox.live.clone();
+    let cell = |v: &str| {
+        r.studio.server_context(&live, std::iter::empty());
+        r.studio.server_cell(Some(&*live), "Shadows", Some(v), true)
+    };
+    assert_eq!(cell("5").0.as_deref(), Some("5"));
+    r.roblox.live.game.lock().insert("Shadows".into());
+    let c = cell("9");
+    assert_eq!((c.0.as_deref(), c.1), (Some("5"), Some("saved")), "in the game: the value seen before it");
+    r.roblox.live.game.lock().clear();
+    assert_eq!(cell("6").0.as_deref(), Some("6"));
+}
+
+#[test]
+fn live_fps_holds_the_cap_and_gives_roblox_its_own_back() {
+    let r = rig(json!({"fps_unlocker_enabled": true, "fps_cap": 100}));
+    let delay = || r.roblox.live.delay.lock().map(|d| (1.0 / d).round());
+    *r.roblox.pid.lock() = Some(7);
+    *r.roblox.live.delay.lock() = Some(1.0 / 60.0);
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(60.0), "off by default");
+    assert!(r.studio.save_setting("fps_live", &json!(true)));
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(100.0));
+    r.studio.set_fps_cap(200.0);
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(200.0));
+    *r.roblox.live.delay.lock() = Some(1.0 / 240.0);
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(200.0), "Roblox set its own: put back");
+    r.studio.save_setting("fps_live", &json!(false));
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(240.0), "Roblox's latest own value");
+
+    r.studio.save_setting("fps_live", &json!(true));
+    for _ in 0..40 {
+        r.studio.fps_live_tick();
+        *r.roblox.live.delay.lock() = Some(1.0 / 240.0);
+    }
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(240.0), "Roblox insists: left alone");
 }

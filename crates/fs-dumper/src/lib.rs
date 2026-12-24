@@ -22,8 +22,8 @@ use fs_core::names::clean_flag_name;
 use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 
-pub use mem::{read_any_string, u64_at, LiveMem, Mem};
-pub use scan::{string_slots, Abort, DEFAULT_TO_VALUE};
+pub use mem::{is_user_ptr, read_any_string, u64_at, LiveMem, Mem};
+pub use scan::{game_flags, image_ranges, string_slots, Abort, DEFAULT_TO_VALUE};
 
 pub const DUMPER_VERSION: &str = "ffm-local-1.1";
 pub const PLAYER_EXE: &str = "RobloxPlayerBeta.exe";

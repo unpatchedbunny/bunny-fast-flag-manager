@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use fs_core::console::{Rgb, WARN};
+use fs_core::names::clean_flag_name;
 use serde_json::{json, Map, Value};
 
 use crate::mem::{i32_at, is_user_ptr, read_any_string, read_msvc_string, read_u64, u32_at, u64_at, Mem};
@@ -37,6 +38,10 @@ const MAX_MAP_SIZE: u64 = 500_000;
 const VERSIONS_SEARCH: usize = 0x400;
 const MIN_VERSIONS: u64 = 50;
 const MIN_VERSIONS_SHARE: f64 = 0.95;
+
+/// Where the map of flags the current game sets starts, from the flag map.
+const GAME_MAP_OFF: u64 = 0xA8;
+const MAX_GAME_FLAGS: u64 = 20_000;
 
 const FALLBACK_SCAN_START: u64 = 0x700_0000;
 const FALLBACK_SCAN_END: u64 = 0x1200_0000;
@@ -741,4 +746,30 @@ pub fn string_slots(
         }
     }
     out
+}
+
+/// Clean names of the flags the game being played sets to its own values
+/// (`..._PlaceFilter` and the like). Roblox lists them next to the flag map
+/// until the game is left. Empty when there are none or the list can't be read.
+pub fn game_flags(m: &dyn Mem, base: u64, dump: &Value) -> HashSet<String> {
+    let read = || {
+        let map = read_u64(m, base + dump.get("pointer")?.as_u64()?).filter(|&p| is_user_ptr(p))?;
+        let b = m.read(map + GAME_MAP_OFF, 0x18, false)?;
+        let (head, size) = (u64_at(&b, 8), u64_at(&b, 0x10));
+        if u64_at(&b, 0) != MAP_MAGIC || !is_user_ptr(head) || size > MAX_GAME_FLAGS {
+            return None;
+        }
+        let mut out = HashSet::new();
+        let mut cur = read_u64(m, head)?;
+        for _ in 0..size {
+            if cur == head || !is_user_ptr(cur) {
+                break;
+            }
+            let raw = m.read(cur, 0x30, false)?;
+            out.insert(clean_flag_name(&read_msvc_string(m, cur + 0x10, Some(&raw[0x10..]))?).to_string());
+            cur = u64_at(&raw, 0);
+        }
+        Some(out)
+    };
+    read().unwrap_or_default()
 }

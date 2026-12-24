@@ -42,6 +42,7 @@ impl Studio {
             "apply_sound_volume": s.i64("apply_sound_volume", 100),
             "fps_unlocker_enabled": s.fps_unlocker_enabled(),
             "fps_cap": fps_cap(s),
+            "fps_live": s.bool("fps_live", false),
             "auto_update": s.bool("auto_update", false),
             "auto_launch_enabled": s.bool("auto_launch_enabled", false),
             "reset_target": s.reset_target(),
@@ -77,6 +78,7 @@ impl Studio {
             "wait_for_server_settings" => {
                 Some(format!("[+] Wait for Roblox's server settings before applying: {}", on_off(v == true)))
             }
+            "fps_live" => Some(format!("[+] Change FPS while Roblox runs: {}", on_off(v == true))),
             _ => None,
         };
         let mut st = self.inner.state.lock();
@@ -159,7 +161,9 @@ impl Studio {
         let shown = crate::fps::shown(cap);
         if on {
             self.fps_apply();
-            self.console().log(format!("[*] FPS cap set to {shown} (applies when Roblox starts)"), [150, 180, 150]);
+            let when =
+                if self.fps_is_live() { "applies now, and when Roblox starts" } else { "applies when Roblox starts" };
+            self.console().log(format!("[*] FPS cap set to {shown} ({when})"), [150, 180, 150]);
         } else {
             self.console().log(format!("[*] FPS cap set to {shown} (FPS Unlocker is off)"), [150, 180, 150]);
         }

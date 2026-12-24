@@ -39,6 +39,7 @@ function isFpsFlag(name) {
 const FPS_CAP_MIN = 30;
 const FPS_CAP_MAX = 9999;
 let fpsCapValue = FPS_CAP_MAX;
+let fpsLive = false;
 let fpsCapHold = null;
 let fpsCapCommitTimer = null;
 
@@ -53,8 +54,14 @@ function syncFpsCapUI() {
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    const row = document.getElementById("fps-cap-row");
-    if (row) row.classList.toggle("is-disabled", !fpsUnlockerEnabled);
+    for (const id of ["fps-cap-row", "fps-live-row"]) {
+        const row = document.getElementById(id);
+        if (row) row.classList.toggle("is-disabled", !fpsUnlockerEnabled);
+    }
+}
+
+async function toggleFpsLive(enabled, inputEl) {
+    if (await setBoolSetting("fps_live", enabled, inputEl)) fpsLive = !!enabled;
 }
 
 async function setFpsCap(value) {
@@ -80,7 +87,7 @@ async function setFpsCap(value) {
         syncFpsCapUI();
         showToast(
             "FPS cap: " + (saved >= FPS_CAP_MAX ? "Unlimited" : saved + " FPS") +
-                (fpsUnlockerEnabled ? " (applies when Roblox starts)" : ""),
+                (fpsUnlockerEnabled && !fpsLive ? " (applies when Roblox starts)" : ""),
             { type: "success" },
         );
     } catch (e) {

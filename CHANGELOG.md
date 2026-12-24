@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Turbo keeps every flag you set.** Some games set their own value for certain flags when you join. Turbo now puts yours back for all of them, not only for dynamic (`DF`) flags.
+- The Browser's **Server** column no longer takes a game's own value for the server's, and the Console says when a game sets its own flags.
+- **Change FPS while Roblox runs** (experimental, off by default): the FPS cap also applies to the game you have open. It changes Roblox's frame limiter, not a flag, so the risk to your account may be higher.
+
 ## 1.1.1
 
 - New name, **Bunny Fast Flag Manager**, and a new icon. Your flags, presets and settings stay as they are.

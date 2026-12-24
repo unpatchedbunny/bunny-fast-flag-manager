@@ -107,6 +107,9 @@ async function loadSettings() {
             );
             if (fut) fut.checked = fpsUnlockerEnabled;
         }
+        fpsLive = s.fps_live === true;
+        const fpsLiveToggle = document.getElementById("settings-fps-live");
+        if (fpsLiveToggle) fpsLiveToggle.checked = fpsLive;
         if (typeof s.fps_cap !== "undefined" && typeof syncFpsCapUI === "function") {
             const cap = parseInt(s.fps_cap, 10);
             if (Number.isFinite(cap)) fpsCapValue = cap;

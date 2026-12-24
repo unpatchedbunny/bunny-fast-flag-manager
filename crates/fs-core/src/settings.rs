@@ -41,6 +41,7 @@ pub fn defaults() -> Map<String, Value> {
         "apply_sound_volume": 100,
         "fps_unlocker_enabled": true,
         "fps_cap": 9999,
+        "fps_live": false,
         "close_to_tray": false,
         "hotkeys_focus_only": true,
         "console_collapsed": false,
@@ -208,7 +209,8 @@ pub fn validate_ui_setting(key: &str, value: &Value) -> Option<Value> {
         | "risk_notice_accepted"
         | "console_collapsed"
         | "wait_for_server_settings"
-        | "early_write" => Some(Value::Bool(truthy(value))),
+        | "early_write"
+        | "fps_live" => Some(Value::Bool(truthy(value))),
         "apply_sound_volume" => {
             let n = value
                 .as_i64()

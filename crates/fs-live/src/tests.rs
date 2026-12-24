@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use fs_core::live::Write;
 use fs_core::names::FlagType;
-use fs_dumper::Mem;
+use fs_dumper::{u64_at, Mem};
 use fs_win::Region;
 use parking_lot::Mutex;
 use serde_json::json;
@@ -179,4 +179,61 @@ impl Target for Heap {
         let r = self.1;
         (addr < (r.base + r.size) as u64).then(|| Region { base: r.base.max(addr as usize), ..r })
     }
+}
+
+#[test]
+fn finds_the_frame_limiter_by_shape_and_sets_only_it() {
+    let fake = Fake(Arc::new(Mutex::new(vec![0u8; 0x3000])));
+    let put = |at: usize, v: u64| fake.0.lock()[at..at + 8].copy_from_slice(&v.to_le_bytes());
+    let heap = BASE + 0x2000;
+    // Image: a PE header with one writable section at 0x1000..0x1100.
+    fake.0.lock()[..2].copy_from_slice(b"MZ");
+    put(0x3C, 0x80);
+    fake.0.lock()[0x80..0x84].copy_from_slice(b"PE\0\0");
+    put(0x86, 1);
+    put(0x98 + 8, 0x1000 << 32 | 0x100);
+    put(0x98 + 32, 0x8000_0000 << 32);
+    // Two globals: a look-alike whose job has no name, and the scheduler.
+    for (global, obj, job) in [(0x1008, 0x000, 0x200), (0x1010, 0x400, 0x600)] {
+        put(global, heap + obj);
+        let obj = 0x2000 + obj as usize;
+        put(obj + 0xB0, (1.0f64 / 60.0).to_bits());
+        put(obj + 0xC8, heap + job + 0x80);
+        put(obj + 0xD0, heap + job + 0x90);
+        put(obj + 0xD8, heap + job + 0x90);
+        let at = 0x2000 + job as usize;
+        put(at + 0x80, heap + job);
+        put(at, BASE + 0x1000);
+        put(at + 8, heap + job);
+        put(at + 0x30, 15);
+    }
+    fake.0.lock()[0x2618..0x261E].copy_from_slice(b"Render");
+    put(0x2628, 6);
+    let s = Session::new(Box::new(fake.clone()), 1, BASE, 0x2000, "version-test".into(), &json!({}));
+    assert_eq!(s.frame_delay(), Some(1.0 / 60.0));
+    assert!(s.set_frame_delay(1.0 / 240.0));
+    assert_eq!(s.frame_delay(), Some(1.0 / 240.0));
+    assert_eq!(u64_at(&fake.0.lock(), 0x20B0), (1.0f64 / 60.0).to_bits(), "the look-alike is untouched");
+    assert!(!s.set_frame_delay(0.0));
+    put(0x2628, 0);
+    assert!(!s.set_frame_delay(1.0 / 60.0), "no longer looks like it: not written");
+}
+
+#[test]
+fn reads_the_flags_the_current_game_sets() {
+    let fake = Fake(Arc::new(Mutex::new(vec![0u8; 0x800])));
+    let put = |at: usize, v: u64| fake.0.lock()[at..at + 8].copy_from_slice(&v.to_le_bytes());
+    put(0x10, BASE + 0x100);
+    put(0x1A8, 0x3F80_0000);
+    put(0x1B0, BASE + 0x300);
+    put(0x1B8, 1);
+    put(0x300, BASE + 0x400);
+    put(0x400, BASE + 0x300);
+    fake.0.lock()[0x410..0x417].copy_from_slice(b"Shadows");
+    put(0x420, 7);
+    put(0x428, 15);
+    let s = Session::new(Box::new(fake.clone()), 1, BASE, 0x800, "version-test".into(), &json!({"pointer": 0x10}));
+    assert_eq!(s.game_flags(), ["Shadows".to_string()].into());
+    put(0x1A8, 0);
+    assert!(s.game_flags().is_empty(), "not a map: nothing");
 }

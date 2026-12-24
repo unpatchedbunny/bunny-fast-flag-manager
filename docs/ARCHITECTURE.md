@@ -55,6 +55,12 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
   `KnownFlags::renamed` uses it, else guesses a higher number of the same
   type (shown with a `?`). Only the user switches a flag: a new number can
   mean a new meaning.
+- **A game's own values.** Roblox changes some flags when certain games are
+  joined and undoes it when they are left. It lists them in a map next to the
+  flag map (`fs-dumper::game_flags`); those are never saved as server values.
+- **Live FPS.** `fs-live/src/sched.rs` finds Roblox's task scheduler by its
+  shape among the image's globals, so it needs no per-build offsets, and checks
+  the shape again before each write. Off by default.
 - **No ads or telemetry.** `ads_enabled`/`extended_telemetry` stay in the
   defaults only so settings files round-trip.
 - **Concurrency.** One `parking_lot::Mutex` around the app state; file writes

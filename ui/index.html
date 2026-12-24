@@ -1104,6 +1104,21 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="settings-row fps-cap-row" id="fps-live-row">
+                                <label class="toggle">
+                                    <input
+                                        type="checkbox"
+                                        id="settings-fps-live"
+                                        aria-label="Change FPS while Roblox runs"
+                                        onchange="toggleFpsLive(this.checked, this)"
+                                    />
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <div class="settings-text">
+                                    <span class="settings-label">Change FPS while Roblox runs (Experimental)</span>
+                                    <span class="settings-hint">Also sets the cap in the game you have open. This changes Roblox&rsquo;s frame limiter, not a flag, so the risk to your account may be higher.</span>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="settings-section settings-card" data-cat="performance">
