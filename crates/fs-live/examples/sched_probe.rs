@@ -15,6 +15,9 @@ fn main() {
         let d = s.frame_delay();
         println!("frame time {d:?} ({:.1} FPS) in {:.2?}", d.map_or(0.0, |d| 1.0 / d), t0.elapsed());
     }
+    let t0 = Instant::now();
+    let [known, shape] = s.sched_probe();
+    println!("known layout {known:x?}\nby shape     {shape:x?}\nsame: {} in {:.2?}", known == shape, t0.elapsed());
     let mut game: Vec<String> = s.game_flags().into_iter().collect();
     game.sort();
     println!("{} flags set by the current game: {:?}", game.len(), &game[..game.len().min(20)]);

@@ -100,16 +100,12 @@ async function loadSettings() {
             );
             if (alb) alb.textContent = av;
         }
-        if (typeof s.fps_unlocker_enabled !== "undefined") {
-            fpsUnlockerEnabled = !!s.fps_unlocker_enabled;
-            const fut = document.getElementById(
-                "settings-fps-unlocker",
-            );
-            if (fut) fut.checked = fpsUnlockerEnabled;
-        }
         fpsLive = s.fps_live === true;
-        const fpsLiveToggle = document.getElementById("settings-fps-live");
+        fpsFile = s.fps_file !== false;
+        const fpsLiveToggle = document.getElementById("settings-fps-unlocker");
         if (fpsLiveToggle) fpsLiveToggle.checked = fpsLive;
+        const fpsFileToggle = document.getElementById("settings-fps-file");
+        if (fpsFileToggle) fpsFileToggle.checked = fpsFile;
         if (typeof s.fps_cap !== "undefined" && typeof syncFpsCapUI === "function") {
             const cap = parseInt(s.fps_cap, 10);
             if (Number.isFinite(cap)) fpsCapValue = cap;

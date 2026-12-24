@@ -191,7 +191,7 @@ impl Studio {
                 let next = if name == FPS_FLAG {
                     if fps_on && is_fps_flag(&name) {
                         log.push((
-                            "[HOTKEY] FPS is handled by the FPS unlocker — turn it off in Settings to use this bind"
+                            "[HOTKEY] FPS is handled by the FPS unlocker — turn it off in Settings › Performance to use this bind"
                                 .into(),
                             [255, 200, 100],
                         ));

@@ -1046,7 +1046,7 @@
                         </div>
 
                         <!-- Adjustments (sliders) -->
-                        <!-- FPS Unlocker: on/off + the cap it writes -->
+                        <!-- FPS Unlocker: the cap in the running game, and in Roblox's settings file -->
                         <div class="settings-section settings-card" data-cat="performance">
                             <div class="settings-section-title">FPS Unlocker</div>
                             <div class="settings-row" id="fps-unlocker-row">
@@ -1055,22 +1055,19 @@
                                         type="checkbox"
                                         id="settings-fps-unlocker"
                                         aria-label="FPS Unlocker"
-                                        checked
-                                        onchange="toggleFpsUnlocker(this.checked)"
+                                        onchange="toggleFpsUnlocker(this.checked, this)"
                                     />
                                     <span class="toggle-slider"></span>
                                 </label>
                                 <div class="settings-text">
-                                    <span class="settings-label">FPS Unlocker
-                                        <span class="unrecognized-badge" title="Sets the FPS cap in Roblox's settings file; FPS flags are turned off">?</span>
-                                    </span>
-                                    <span class="settings-hint"><strong>On</strong> (recommended): the cap below is used and FPS flags are turned off. <strong>Off</strong>: Roblox&rsquo;s own frame rate setting comes back and your FPS flags apply.</span>
+                                    <span class="settings-label">FPS Unlocker</span>
+                                    <span class="settings-hint">Sets the cap below in the game you have open, right away. <strong>Off</strong>: Roblox&rsquo;s own frame rate comes back. This changes Roblox&rsquo;s frame limiter, not a flag, so the risk to your account may be higher.</span>
                                 </div>
                             </div>
                             <div class="settings-row fps-cap-row" id="fps-cap-row">
                                 <div class="settings-text">
                                     <span class="settings-label">FPS cap</span>
-                                    <span class="settings-hint">30 to 9999 (Unlimited). Applies the next time Roblox starts.</span>
+                                    <span class="settings-hint">30 to 9999 (Unlimited). While a cap is set here, FPS flags are turned off.</span>
                                 </div>
                                 <div class="fps-cap-controls">
                                     <div class="fps-presets" role="group" aria-label="FPS cap presets">
@@ -1104,19 +1101,20 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="settings-row fps-cap-row" id="fps-live-row">
+                            <div class="settings-row" id="fps-file-row">
                                 <label class="toggle">
                                     <input
                                         type="checkbox"
-                                        id="settings-fps-live"
-                                        aria-label="Change FPS while Roblox runs"
-                                        onchange="toggleFpsLive(this.checked, this)"
+                                        id="settings-fps-file"
+                                        aria-label="Set the cap in Roblox's settings file"
+                                        checked
+                                        onchange="toggleFpsFile(this.checked, this)"
                                     />
                                     <span class="toggle-slider"></span>
                                 </label>
                                 <div class="settings-text">
-                                    <span class="settings-label">Change FPS while Roblox runs (Experimental)</span>
-                                    <span class="settings-hint">Also sets the cap in the game you have open. This changes Roblox&rsquo;s frame limiter, not a flag, so the risk to your account may be higher.</span>
+                                    <span class="settings-label">Set the cap in Roblox&rsquo;s settings file</span>
+                                    <span class="settings-hint">Applies the next time Roblox starts. Works with or without FPS Unlocker, and doesn&rsquo;t touch the running game.</span>
                                 </div>
                             </div>
                         </div>

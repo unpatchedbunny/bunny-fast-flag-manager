@@ -40,9 +40,9 @@ impl Studio {
             "scheduled_apply_delay": s.i64("scheduled_apply_delay", 0),
             "apply_sound_enabled": s.bool("apply_sound_enabled", false),
             "apply_sound_volume": s.i64("apply_sound_volume", 100),
-            "fps_unlocker_enabled": s.fps_unlocker_enabled(),
             "fps_cap": fps_cap(s),
-            "fps_live": s.bool("fps_live", false),
+            "fps_live": s.fps_live(),
+            "fps_file": s.fps_file(),
             "auto_update": s.bool("auto_update", false),
             "auto_launch_enabled": s.bool("auto_launch_enabled", false),
             "reset_target": s.reset_target(),
@@ -78,7 +78,6 @@ impl Studio {
             "wait_for_server_settings" => {
                 Some(format!("[+] Wait for Roblox's server settings before applying: {}", on_off(v == true)))
             }
-            "fps_live" => Some(format!("[+] Change FPS while Roblox runs: {}", on_off(v == true))),
             _ => None,
         };
         let mut st = self.inner.state.lock();
@@ -152,39 +151,51 @@ impl Studio {
 
     pub fn set_fps_cap(&self, value: f64) -> Option<i64> {
         let cap = clamp_cap(value)?;
-        let on = {
+        let when = {
             let mut st = self.inner.state.lock();
             st.settings.set("fps_cap", cap);
             self.save_settings(&st.settings);
-            st.settings.fps_unlocker_enabled()
+            match (st.settings.fps_live(), st.settings.fps_file()) {
+                (true, true) => "in the running game, and when Roblox starts",
+                (true, false) => "in the running game",
+                (false, true) => "applies when Roblox starts",
+                (false, false) => "FPS Unlocker is off",
+            }
         };
-        let shown = crate::fps::shown(cap);
-        if on {
-            self.fps_apply();
-            let when =
-                if self.fps_is_live() { "applies now, and when Roblox starts" } else { "applies when Roblox starts" };
-            self.console().log(format!("[*] FPS cap set to {shown} ({when})"), [150, 180, 150]);
-        } else {
-            self.console().log(format!("[*] FPS cap set to {shown} (FPS Unlocker is off)"), [150, 180, 150]);
-        }
+        self.fps_apply();
+        self.console().log(format!("[*] FPS cap set to {} ({when})", crate::fps::shown(cap)), [150, 180, 150]);
         Some(cap)
     }
 
+    fn set_fps_way(&self, key: &str, enabled: bool) -> i64 {
+        let mut st = self.inner.state.lock();
+        st.settings.set(key, enabled);
+        self.save_settings(&st.settings);
+        fps_cap(&st.settings)
+    }
+
+    /// The cap in the running game; the live loop picks it up within a second.
     pub fn set_fps_unlocker(&self, enabled: bool) -> bool {
-        let cap = {
-            let mut st = self.inner.state.lock();
-            st.settings.set("fps_unlocker_enabled", enabled);
-            self.save_settings(&st.settings);
-            fps_cap(&st.settings)
-        };
+        let cap = crate::fps::shown(self.set_fps_way("fps_live", enabled));
+        let msg =
+            if enabled { format!("{cap} while Roblox runs") } else { "Roblox's own frame rate comes back".into() };
+        self.console().log(format!("[*] FPS Unlocker {} ({msg})", on_off(enabled)), [150, 180, 150]);
+        self.emit(UiEvent::Refresh);
+        enabled
+    }
+
+    /// The cap in Roblox's settings file.
+    pub fn set_fps_file(&self, enabled: bool) -> bool {
+        let cap = crate::fps::shown(self.set_fps_way("fps_unlocker_enabled", enabled));
         let msg = if enabled {
             self.fps_apply();
-            format!("{} from the next Roblox start", crate::fps::shown(cap))
+            format!("{cap} from the next Roblox start")
         } else {
             self.fps_restore();
-            "Roblox's own frame rate setting comes back from the next Roblox start".into()
+            "Roblox's own setting comes back from the next Roblox start".into()
         };
-        self.console().log(format!("[*] FPS Unlocker {} ({msg})", on_off(enabled)), [150, 180, 150]);
+        self.console()
+            .log(format!("[*] FPS cap in Roblox's settings file {} ({msg})", on_off(enabled)), [150, 180, 150]);
         self.emit(UiEvent::Refresh);
         enabled
     }

@@ -143,8 +143,17 @@ impl Settings {
     pub fn killswitch_active(&self) -> bool {
         self.bool("killswitch_active", false)
     }
-    pub fn fps_unlocker_enabled(&self) -> bool {
+    /// The FPS cap is set in the running game.
+    pub fn fps_live(&self) -> bool {
+        self.bool("fps_live", false)
+    }
+    /// The FPS cap is set in Roblox's settings file.
+    pub fn fps_file(&self) -> bool {
         self.bool("fps_unlocker_enabled", true)
+    }
+    /// Either way the cap is set, FPS flags are left out.
+    pub fn fps_unlocker_enabled(&self) -> bool {
+        self.fps_live() || self.fps_file()
     }
     pub fn reset_target(&self) -> &'static str {
         if self.str("reset_target", "server") == "original" {
@@ -209,8 +218,7 @@ pub fn validate_ui_setting(key: &str, value: &Value) -> Option<Value> {
         | "risk_notice_accepted"
         | "console_collapsed"
         | "wait_for_server_settings"
-        | "early_write"
-        | "fps_live" => Some(Value::Bool(truthy(value))),
+        | "early_write" => Some(Value::Bool(truthy(value))),
         "apply_sound_volume" => {
             let n = value
                 .as_i64()

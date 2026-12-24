@@ -12,7 +12,7 @@ crates/fs-service   use cases (add flag, apply, live writes, hotkeys, launch, se
    ▼
 crates/fs-core      pure domain: names/types/validation, settings, flag file, presets,
                     history, ClientAppSettings mapping, import/export, console, hotkeys
-crates/fs-roblox    install discovery, ClientAppSettings.json write/clear, FPS unlocker, process, Play-link handler
+crates/fs-roblox    install discovery, ClientAppSettings.json write/clear, FPS cap file, process, Play-link handler
 crates/fs-dumper    reads the FFlag map from the running client (read-only) → local_offsets.json (+ hpp/json/txt exports)
 crates/fs-live      writes/reads flag values in the running client at the read's addresses; early write into a suspended start
 crates/fs-fetch     checks the latest Roblox version number; downloads Bunny Fast Flag Manager updates from GitHub releases
@@ -58,9 +58,12 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
 - **A game's own values.** Roblox changes some flags when certain games are
   joined and undoes it when they are left. It lists them in a map next to the
   flag map (`fs-dumper::game_flags`); those are never saved as server values.
-- **Live FPS.** `fs-live/src/sched.rs` finds Roblox's task scheduler by its
-  shape among the image's globals, so it needs no per-build offsets, and checks
-  the shape again before each write. Off by default.
+- **FPS Unlocker.** `fs-live/src/sched.rs` finds Roblox's task scheduler by its
+  shape among the image's globals. It tries the layout of current builds first,
+  then works the layout out; when that is unclear it writes nothing. The shape
+  is checked again before each write. Off by default. The cap in Roblox's
+  settings file (`fs-roblox::fps`) is a separate switch, kept under the older
+  `fps_unlocker_enabled` setting.
 - **No ads or telemetry.** `ads_enabled`/`extended_telemetry` stay in the
   defaults only so settings files round-trip.
 - **Concurrency.** One `parking_lot::Mutex` around the app state; file writes

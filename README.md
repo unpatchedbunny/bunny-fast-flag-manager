@@ -24,10 +24,9 @@ version, set values, save presets, and apply them to the game.
   until you turn off *Hide server-only*.
 - **Presets**: save, import and export flag sets.
 - **Console**: everything Bunny Fast Flag Manager does, in one log.
-- **FPS Unlocker**: sets the frame rate cap in Roblox's settings file, and puts
-  Roblox's own value back when you turn it off. Applies the next time Roblox
-  starts, or right away with *Change FPS while Roblox runs* (experimental, off
-  by default).
+- **FPS Unlocker**: sets the frame rate cap in the running game, right away, and
+  puts Roblox's own value back when you turn it off. The cap can also be set in
+  Roblox's settings file instead, for the next time Roblox starts.
 - **Launch & Apply**: starts Roblox with your flags, and can optionally open
   when you press Play on the website.
 - **Version check**: tells you when your Roblox is behind. Bunny Fast Flag Manager never

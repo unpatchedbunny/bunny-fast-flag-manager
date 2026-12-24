@@ -181,42 +181,59 @@ impl Target for Heap {
     }
 }
 
-#[test]
-fn finds_the_frame_limiter_by_shape_and_sets_only_it() {
+/// An image with two globals: a look-alike whose job has no name, and a
+/// scheduler laid out by the given offsets.
+fn scheduler_session(delay: usize, jobs: usize, name: usize) -> (Session, Fake) {
     let fake = Fake(Arc::new(Mutex::new(vec![0u8; 0x3000])));
     let put = |at: usize, v: u64| fake.0.lock()[at..at + 8].copy_from_slice(&v.to_le_bytes());
     let heap = BASE + 0x2000;
-    // Image: a PE header with one writable section at 0x1000..0x1100.
     fake.0.lock()[..2].copy_from_slice(b"MZ");
     put(0x3C, 0x80);
     fake.0.lock()[0x80..0x84].copy_from_slice(b"PE\0\0");
     put(0x86, 1);
     put(0x98 + 8, 0x1000 << 32 | 0x100);
     put(0x98 + 32, 0x8000_0000 << 32);
-    // Two globals: a look-alike whose job has no name, and the scheduler.
-    for (global, obj, job) in [(0x1008, 0x000, 0x200), (0x1010, 0x400, 0x600)] {
+    for (global, obj, job) in [(0x1008, 0x000, 0x800), (0x1010, 0x400, 0x900)] {
         put(global, heap + obj);
         let obj = 0x2000 + obj as usize;
-        put(obj + 0xB0, (1.0f64 / 60.0).to_bits());
-        put(obj + 0xC8, heap + job + 0x80);
-        put(obj + 0xD0, heap + job + 0x90);
-        put(obj + 0xD8, heap + job + 0x90);
+        put(obj + 0x08, 0.05f64.to_bits());
+        put(obj + 0x10, 0.0113f64.to_bits());
+        put(obj + delay, (1.0f64 / 60.0).to_bits());
+        put(obj + jobs, heap + job + 0xC0);
+        put(obj + jobs + 8, heap + job + 0xD0);
+        put(obj + jobs + 16, heap + job + 0xD0);
         let at = 0x2000 + job as usize;
-        put(at + 0x80, heap + job);
+        put(at + 0xC0, heap + job);
         put(at, BASE + 0x1000);
         put(at + 8, heap + job);
-        put(at + 0x30, 15);
+        put(at + name + 0x18, 15);
     }
-    fake.0.lock()[0x2618..0x261E].copy_from_slice(b"Render");
-    put(0x2628, 6);
-    let s = Session::new(Box::new(fake.clone()), 1, BASE, 0x2000, "version-test".into(), &json!({}));
-    assert_eq!(s.frame_delay(), Some(1.0 / 60.0));
-    assert!(s.set_frame_delay(1.0 / 240.0));
-    assert_eq!(s.frame_delay(), Some(1.0 / 240.0));
-    assert_eq!(u64_at(&fake.0.lock(), 0x20B0), (1.0f64 / 60.0).to_bits(), "the look-alike is untouched");
-    assert!(!s.set_frame_delay(0.0));
-    put(0x2628, 0);
-    assert!(!s.set_frame_delay(1.0 / 60.0), "no longer looks like it: not written");
+    fake.0.lock()[0x2900 + name..0x2906 + name].copy_from_slice(b"Render");
+    put(0x2910 + name, 6);
+    (Session::new(Box::new(fake.clone()), 1, BASE, 0x2000, "version-test".into(), &json!({})), fake)
+}
+
+#[test]
+fn finds_the_frame_limiter_and_sets_only_it() {
+    // Today's layout, then ones a later build could have.
+    for (delay, jobs, name) in [(0xB0, 0xC8, 0x18), (0xC0, 0xD8, 0x18), (0x120, 0x90, 0x28)] {
+        let (s, fake) = scheduler_session(delay, jobs, name);
+        assert_eq!(s.frame_delay(), Some(1.0 / 60.0), "{delay:x} {jobs:x}");
+        assert!(s.set_frame_delay(1.0 / 240.0));
+        assert_eq!(s.frame_delay(), Some(1.0 / 240.0));
+        assert_eq!(u64_at(&fake.0.lock(), 0x2000 + delay), (1.0f64 / 60.0).to_bits(), "the look-alike is untouched");
+        assert!(!s.set_frame_delay(0.0));
+        fake.0.lock()[0x2910 + name] = 0;
+        assert!(!s.set_frame_delay(1.0 / 60.0), "no longer looks like it: not written");
+    }
+}
+
+#[test]
+fn leaves_an_unclear_frame_limiter_alone() {
+    let (s, fake) = scheduler_session(0x120, 0x90, 0x18);
+    fake.0.lock()[0x2540..0x2548].copy_from_slice(&(1.0f64 / 144.0).to_le_bytes());
+    assert_eq!(s.frame_delay(), None, "two values could be the frame time");
+    assert!(!s.set_frame_delay(1.0 / 240.0));
 }
 
 #[test]

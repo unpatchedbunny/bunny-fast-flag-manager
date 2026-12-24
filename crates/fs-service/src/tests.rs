@@ -388,7 +388,7 @@ fn fps_cap_survives_roblox_and_comes_back_off() {
     *r.roblox.fps_file.lock() = Some(60);
     r.studio.fps_tick();
     assert_eq!(*r.roblox.fps_file.lock(), Some(9999), "Roblox wrote its own value: put back");
-    r.studio.set_fps_unlocker(false);
+    r.studio.set_fps_file(false);
     assert_eq!(*r.roblox.fps_file.lock(), Some(60), "Roblox's own value back");
     *r.roblox.fps_file.lock() = Some(9999);
     r.studio.fps_tick();
@@ -431,13 +431,13 @@ fn a_games_own_value_is_not_kept_as_the_servers() {
 
 #[test]
 fn live_fps_holds_the_cap_and_gives_roblox_its_own_back() {
-    let r = rig(json!({"fps_unlocker_enabled": true, "fps_cap": 100}));
+    let r = rig(json!({"fps_unlocker_enabled": false, "fps_cap": 100}));
     let delay = || r.roblox.live.delay.lock().map(|d| (1.0 / d).round());
     *r.roblox.pid.lock() = Some(7);
     *r.roblox.live.delay.lock() = Some(1.0 / 60.0);
     r.studio.fps_live_tick();
     assert_eq!(delay(), Some(60.0), "off by default");
-    assert!(r.studio.save_setting("fps_live", &json!(true)));
+    r.studio.set_fps_unlocker(true);
     r.studio.fps_live_tick();
     assert_eq!(delay(), Some(100.0));
     r.studio.set_fps_cap(200.0);
@@ -446,11 +446,20 @@ fn live_fps_holds_the_cap_and_gives_roblox_its_own_back() {
     *r.roblox.live.delay.lock() = Some(1.0 / 240.0);
     r.studio.fps_live_tick();
     assert_eq!(delay(), Some(200.0), "Roblox set its own: put back");
-    r.studio.save_setting("fps_live", &json!(false));
+    r.studio.set_fps_unlocker(false);
     r.studio.fps_live_tick();
     assert_eq!(delay(), Some(240.0), "Roblox's latest own value");
 
-    r.studio.save_setting("fps_live", &json!(true));
+    *r.roblox.live.delay.lock() = Some(1.0 / 200.0);
+    *r.roblox.fps_file.lock() = Some(-1);
+    r.studio.set_fps_unlocker(true);
+    r.studio.fps_live_tick();
+    r.studio.set_fps_unlocker(false);
+    r.studio.fps_live_tick();
+    assert_eq!(delay(), Some(60.0), "set before a restart: Roblox's default back");
+    assert_eq!(*r.roblox.fps_file.lock(), Some(-1), "the file is its own switch");
+
+    r.studio.set_fps_unlocker(true);
     for _ in 0..40 {
         r.studio.fps_live_tick();
         *r.roblox.live.delay.lock() = Some(1.0 / 240.0);

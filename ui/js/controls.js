@@ -23,10 +23,11 @@ if (document.readyState === "loading") {
 }
 
 // ===== FPS Unlocker =====
-// Mirrors the backend's _KNOWN_FPS_FLAG_CLEAN. When the unlocker is on,
-// these flags are disabled (yellow ? + greyed) since the file-based
-// FramerateCap unlock handles FPS instead.
-let fpsUnlockerEnabled = true;
+// The cap can be set in the running game (fpsLive) and in Roblox's settings
+// file (fpsFile). While either is on, FPS flags are off (yellow ? + greyed).
+let fpsLive = false;
+let fpsFile = true;
+const fpsCapOn = () => fpsLive || fpsFile;
 const FPS_FLAG_RE =
     /(TaskSchedulerTargetFps|TaskSchedulerLimitTargetFpsTo2402)$/;
 
@@ -34,12 +35,11 @@ function isFpsFlag(name) {
     return FPS_FLAG_RE.test(name || "");
 }
 
-// FPS cap the unlocker writes (9999 = Unlimited). The row is greyed while
-// the unlocker is off; the value is kept either way.
+// 9999 = Unlimited. The row is greyed while nothing uses the cap; the value
+// is kept either way.
 const FPS_CAP_MIN = 30;
 const FPS_CAP_MAX = 9999;
 let fpsCapValue = FPS_CAP_MAX;
-let fpsLive = false;
 let fpsCapHold = null;
 let fpsCapCommitTimer = null;
 
@@ -54,14 +54,8 @@ function syncFpsCapUI() {
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    for (const id of ["fps-cap-row", "fps-live-row"]) {
-        const row = document.getElementById(id);
-        if (row) row.classList.toggle("is-disabled", !fpsUnlockerEnabled);
-    }
-}
-
-async function toggleFpsLive(enabled, inputEl) {
-    if (await setBoolSetting("fps_live", enabled, inputEl)) fpsLive = !!enabled;
+    const row = document.getElementById("fps-cap-row");
+    if (row) row.classList.toggle("is-disabled", !fpsCapOn());
 }
 
 async function setFpsCap(value) {
@@ -87,7 +81,7 @@ async function setFpsCap(value) {
         syncFpsCapUI();
         showToast(
             "FPS cap: " + (saved >= FPS_CAP_MAX ? "Unlimited" : saved + " FPS") +
-                (fpsUnlockerEnabled && !fpsLive ? " (applies when Roblox starts)" : ""),
+                (fpsFile && !fpsLive ? " (applies when Roblox starts)" : ""),
             { type: "success" },
         );
     } catch (e) {
@@ -176,15 +170,30 @@ function fpsCapKey(ev) {
     fpsCapCommitSoon(600);
 }
 
-function toggleFpsUnlocker(enabled) {
-    fpsUnlockerEnabled = !!enabled;
-    syncFpsCapUI();
-    if (window.studioBridge && studioBridge.api && studioBridge.api.set_fps_unlocker) {
-        Promise.resolve(studioBridge.api.set_fps_unlocker(fpsUnlockerEnabled)).catch((e) => {
-            console.error(e);
-            showToast("FPS unlocker setting not saved: " + errText(e), { type: "error" });
-        });
+async function setFpsWay(method, enabled, inputEl) {
+    try {
+        await studioBridge.api[method](enabled);
+    } catch (e) {
+        console.error(e);
+        if (inputEl) inputEl.checked = !enabled;
+        showToast("FPS setting not saved: " + errText(e), { type: "error" });
+        return false;
     }
+    return true;
+}
+
+async function toggleFpsUnlocker(enabled, inputEl) {
+    if (await setFpsWay("set_fps_unlocker", enabled, inputEl)) fpsLive = enabled;
+    fpsWayChanged();
+}
+
+async function toggleFpsFile(enabled, inputEl) {
+    if (await setFpsWay("set_fps_file", enabled, inputEl)) fpsFile = enabled;
+    fpsWayChanged();
+}
+
+function fpsWayChanged() {
+    syncFpsCapUI();
     // Re-render the editor so FPS-flag badges/greying update now.
     if (typeof refreshConfig === "function") refreshConfig();
 }

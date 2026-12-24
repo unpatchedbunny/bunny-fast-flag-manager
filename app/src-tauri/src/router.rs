@@ -155,6 +155,7 @@ pub fn dispatch(app: &AppHandle, studio: &Studio, method: &str, args: &[Value]) 
         }
         "set_fps_cap" => json!(studio.set_fps_cap(a.f64(0, f64::NAN))),
         "set_fps_unlocker" => json!(studio.set_fps_unlocker(a.bool(0))),
+        "set_fps_file" => json!(studio.set_fps_file(a.bool(0))),
         "save_ui_layout" => {
             studio.save_ui_layout(a.get(0));
             Value::Null

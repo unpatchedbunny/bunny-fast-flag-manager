@@ -195,7 +195,7 @@ const BROWSER_ROUTES = {
     restart: ["Restart", "at restart", "Applies the next time Roblox starts"],
     ignored: ["Ignored", "ignored", "Roblox doesn't let Bunny Fast Flag Manager change this flag"],
     missing: ["Missing", "not in this build", "This flag doesn't exist in your Roblox version"],
-    fps: ["FPS", "FPS unlocker", "FPS Unlocker sets the frame rate instead (Settings › Performance)"],
+    fps: ["FPS", "FPS cap", "The FPS cap sets the frame rate instead (Settings › Performance)"],
 };
 const BROWSER_TEXT_NOTE = " · text longer than 15 characters applies only after a Roblox restart";
 

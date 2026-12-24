@@ -209,7 +209,7 @@
 .rename-badge:hover {
     background: rgba(251, 191, 36, 0.24);
 }
-/* FPS-cap flags greyed while the FPS Unlocker is on (they're skipped). */
+/* FPS-cap flags greyed while the FPS cap is on (they're skipped). */
 .config-item.fps-locked .flag-name,
 .config-item.fps-locked .flag-value,
 .config-item.fps-locked .flag-type {

@@ -355,7 +355,7 @@ impl Studio {
     fn unlock_fps_if_on(&self) {
         if self.fps_apply() {
             let cap = settings::fps_cap(&self.inner.state.lock().settings);
-            self.console().info(format!("[*] FPS Unlocker: {} saved to Roblox's settings file", fps::shown(cap)));
+            self.console().info(format!("[*] FPS cap: {} saved to Roblox's settings file", fps::shown(cap)));
         }
     }
 
