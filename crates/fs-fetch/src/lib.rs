@@ -16,9 +16,6 @@ use std::time::Duration;
 pub mod release;
 pub mod roblox;
 
-#[cfg(test)]
-mod tests;
-
 const USER_AGENT: &str = concat!("BunnyFastFlagManager/", env!("CARGO_PKG_VERSION"));
 const CHUNK: usize = 1 << 16;
 
@@ -151,3 +148,6 @@ pub fn download_to(
     file.flush()?;
     Ok(done)
 }
+
+#[cfg(test)]
+mod tests;

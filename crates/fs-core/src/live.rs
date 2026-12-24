@@ -160,33 +160,6 @@ pub fn text_as(ty: FlagType, text: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn values_round_trip() {
-        assert_eq!(pack(FlagType::Int, "99999999999").unwrap(), i32::MAX.to_le_bytes());
-        assert_eq!(unpack(FlagType::Float, &pack(FlagType::Float, "0.5").unwrap()).unwrap(), "0.5");
-        assert_eq!(unpack(FlagType::Float, &pack(FlagType::Float, "2").unwrap()).unwrap(), "2.0");
-        assert_eq!(pack(FlagType::Bool, "on").unwrap(), [1]);
-        assert!(pack(FlagType::Float, "1e39").is_err());
-        assert!(!should_write(Some("240.0"), "240", FlagType::Int));
-        assert!(should_write(Some("false"), "True", FlagType::Bool));
-        assert_eq!(value_text(FlagType::Float, "3").as_deref(), Some("3.0"));
-    }
-
-    #[test]
-    fn writes_must_fit_the_slot() {
-        assert!(fits(FlagType::Int, "DFInt"));
-        assert!(fits(FlagType::Float, "FInt"));
-        assert!(!fits(FlagType::String, "FFlag"));
-        assert!(!fits(FlagType::Int, "FFlag"));
-        assert!(fits(FlagType::Bool, ""));
-        assert!(!fits(FlagType::String, ""));
-    }
-}
-
 /// One flag to set: offset from the image base, the user's bytes, and the
 /// bytes of Roblox's built-in value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -216,5 +189,32 @@ pub fn early_builtin(meta: &serde_json::Value) -> Option<(FlagType, Vec<u8>)> {
         Some((FlagType::Int, text.parse::<i32>().ok()?.to_le_bytes().to_vec()))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_round_trip() {
+        assert_eq!(pack(FlagType::Int, "99999999999").unwrap(), i32::MAX.to_le_bytes());
+        assert_eq!(unpack(FlagType::Float, &pack(FlagType::Float, "0.5").unwrap()).unwrap(), "0.5");
+        assert_eq!(unpack(FlagType::Float, &pack(FlagType::Float, "2").unwrap()).unwrap(), "2.0");
+        assert_eq!(pack(FlagType::Bool, "on").unwrap(), [1]);
+        assert!(pack(FlagType::Float, "1e39").is_err());
+        assert!(!should_write(Some("240.0"), "240", FlagType::Int));
+        assert!(should_write(Some("false"), "True", FlagType::Bool));
+        assert_eq!(value_text(FlagType::Float, "3").as_deref(), Some("3.0"));
+    }
+
+    #[test]
+    fn writes_must_fit_the_slot() {
+        assert!(fits(FlagType::Int, "DFInt"));
+        assert!(fits(FlagType::Float, "FInt"));
+        assert!(!fits(FlagType::String, "FFlag"));
+        assert!(!fits(FlagType::Int, "FFlag"));
+        assert!(fits(FlagType::Bool, ""));
+        assert!(!fits(FlagType::String, ""));
     }
 }
