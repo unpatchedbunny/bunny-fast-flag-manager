@@ -110,6 +110,10 @@ pub trait RobloxPort: Send + Sync {
     fn live(&self, _wait: bool) -> Live {
         Live::NotRunning
     }
+    /// The running client for the frame limiter alone, which needs no flag list.
+    fn live_fps(&self) -> Live {
+        self.live(false)
+    }
     /// Roblox's current production build, from a cache refreshed in the
     /// background (never blocks).
     fn latest_build(&self) -> Option<String> {

@@ -254,3 +254,33 @@ fn reads_the_flags_the_current_game_sets() {
     put(0x1A8, 0);
     assert!(s.game_flags().is_empty(), "not a map: nothing");
 }
+
+#[test]
+fn an_unknown_place_of_the_kind_is_never_locked() {
+    let (_, fake) = session();
+    let heap = Region { base: BASE as usize, size: 0x10000, state: Region::MEM_COMMIT, protect: 0x04, kind: 0x2_0000 };
+    fake.0.lock()[0x158..0x160].copy_from_slice(&[2, 0, 0, 0, 3, 0, 0, 0]);
+    fake.0.lock()[0x170..0x178].copy_from_slice(&(BASE + 0x100).to_le_bytes());
+    for (kind, new, byte) in [(json!(null), 0, 2), (json!(0x18), 1, 1)] {
+        let dump = json!({"flags": {"Fps": 0x100}, "to_value": 0x30, "kind_off": kind});
+        let s = Session::new(Box::new(Heap(fake.clone(), heap)), 1, BASE, 0x200, "version-test".into(), &dump);
+        assert_eq!(s.lock_flags(&["DFIntFps".into()], &|| true).new, new);
+        assert_eq!(fake.0.lock()[0x158], byte);
+    }
+}
+
+#[test]
+fn tells_how_many_built_in_numbers_a_client_holds() {
+    let fake = Fake(Arc::new(Mutex::new(vec![0u8; 0x1000])));
+    let (mut flags, mut meta) = (serde_json::Map::new(), serde_json::Map::new());
+    for i in 0..100usize {
+        flags.insert(format!("N{i}"), json!(i * 4));
+        meta.insert(format!("N{i}"), json!(["DFInt", (i + 10).to_string()]));
+        let v = if i % 4 == 0 { 7 } else { i as i32 + 10 };
+        fake.0.lock()[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    let dump = json!({"flags": flags, "meta": meta});
+    let s = Session::new(Box::new(fake), 1, BASE, 0x1000, "version-test".into(), &dump);
+    assert_eq!(s.builtin_share(&dump), Some(0.75));
+    assert_eq!(s.builtin_share(&json!({"flags": {}, "meta": {}})), None);
+}

@@ -46,6 +46,13 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
   match an earlier read (or fixed anchor values); otherwise the early write is
   skipped. The next read of the running client takes built-in values from the
   exe where both agree on the address, since that session was already written to.
+- **Moved offsets.** `fs-dumper::scan` takes no offset for granted. The place of
+  the flag map, a flag's descriptor, value, kind and built-in value are each
+  worked out: first from the addresses in the exe, then from known values, then
+  from built-in values still in use. What can't be told is left out (no
+  locking without a known kind) rather than guessed. When the client can't be read
+  at all, `port.rs` uses the exe's list if at least half of its built-in
+  numbers are what the running client holds.
 - **Build names.** A build is its `version-…` folder; an install in any other
   folder is `<file version>-<link stamp>` read from the exe (`fs-core::build`).
   Roblox's published build is compared by file version there

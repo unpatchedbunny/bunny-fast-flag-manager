@@ -23,7 +23,7 @@ use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 
 pub use mem::{is_user_ptr, read_any_string, u64_at, LiveMem, Mem};
-pub use scan::{game_flags, image_ranges, string_slots, Abort, DEFAULT_TO_VALUE};
+pub use scan::{game_flags, image_ranges, string_slots, Abort, DEFAULT_KIND_OFF, DEFAULT_TO_VALUE};
 
 pub const DUMPER_VERSION: &str = "ffm-local-1.1";
 pub const PLAYER_EXE: &str = "RobloxPlayerBeta.exe";
@@ -233,17 +233,23 @@ impl Dumper {
         })
     }
 
+    fn checked_exe(&self, exe: &Path) -> Result<(exe::ExeRead, String), String> {
+        let prev = self.saved();
+        exe::read_checked(exe, |r| r.vouch(prev.as_ref(), &exe::anchors()))
+    }
+
+    /// Whether the last read of this client failed.
+    pub fn has_failed(&self, pid: u32) -> bool {
+        self.failures.lock().contains_key(&pid)
+    }
+
     /// The flags of a build that was never read running, from its exe on disk.
     /// Shaped like a saved read but never saved: it has no string-backed
     /// flags, and a saved one would pass for the full read. `None` (and a log
     /// line) when the exe's records don't check out.
     pub fn read_exe(&self, exe: &Path, build: &str) -> Option<Value> {
         let t0 = Instant::now();
-        let read = exe::read(exe).and_then(|r| {
-            let why = r.vouch(self.saved().as_ref(), &exe::anchors())?;
-            Ok((r, why))
-        });
-        match read {
+        match self.checked_exe(exe) {
             Ok((r, why)) => {
                 self.dlog(
                     &format!(
@@ -264,21 +270,32 @@ impl Dumper {
 
     /// Take built-in values from the exe where this session may have changed
     /// them (`locked`: only the missing ones), after checking that both reads
-    /// agree on the addresses.
-    fn fill_from_exe(&self, exe: &Path, live: &Map<String, Value>, meta: &mut Map<String, Value>, locked: bool) {
-        let read = match exe::read(exe) {
-            Ok(r) => r,
-            Err(e) => return self.dlog(&format!("[*] No built-in values from the exe: {e}"), DLOG),
+    /// agree on the addresses. Types too, when the running client's couldn't be read.
+    fn fill_from_exe(
+        &self,
+        path: &Path,
+        early: Option<exe::ExeRead>,
+        live: &Map<String, Value>,
+        meta: &mut Map<String, Value>,
+        locked: bool,
+    ) {
+        let differs = |(common, moved): (usize, usize)| {
+            format!("it disagrees on {moved} of {common} flag addresses - using the running client's")
         };
-        match read.compare(live) {
-            Ok((common, _)) => {
+        let read = match early.and_then(|r| r.compare(live).ok().map(|(common, _)| (r, common))) {
+            Some(r) => Ok(r),
+            None => exe::read_checked(path, |r| r.compare(live).map(|(common, _)| common).map_err(differs)),
+        };
+        match read {
+            Ok((read, common)) => {
+                if meta.is_empty() {
+                    *meta = read.meta_for(live);
+                    return self.dlog(&format!("[*] Took the type of {} flags from the exe", meta.len()), DLOG);
+                }
                 let n = read.fill(live, meta, locked);
                 self.dlog(&format!("[*] The exe agrees on {common} flags; took {n} built-in values from it"), DLOG);
             }
-            Err((common, moved)) => self.dlog(
-                &format!("[!] The exe disagrees on {moved} of {common} flag addresses - using the running client's"),
-                WARN,
-            ),
+            Err(e) => self.dlog(&format!("[*] No built-in values from the exe: {e}"), DLOG),
         }
     }
 
@@ -366,7 +383,15 @@ impl Dumper {
         self.dlog(&format!("[*] Probes: {} from {probe_src}", probes.len()), DLOG);
         let prev = self.saved();
         let num = |k: &str| prev.as_ref().and_then(|d| d.get(k)).and_then(Value::as_u64);
+        let exe = match self.checked_exe(&module.path) {
+            Ok((r, _)) => Some(r),
+            Err(e) => {
+                self.dlog(&format!("[*] Reading without the exe's help: {e}"), DLOG);
+                None
+            }
+        };
         let hints = scan::Hints {
+            known: exe.as_ref().map(exe::ExeRead::known).unwrap_or_default(),
             pointer: num("pointer").filter(|&p| p != 0),
             layout: num("pointer")
                 .filter(|&p| p != 0)
@@ -394,7 +419,7 @@ impl Dumper {
             .and_then(Value::as_object);
         let (mut meta, originals) =
             self.originals.lock(build.as_deref(), pid, &found.flags, found.meta, prev_meta, &log);
-        self.fill_from_exe(&module.path, &found.flags, &mut meta, originals["locked"] == true);
+        self.fill_from_exe(&module.path, exe, &found.flags, &mut meta, originals["locked"] == true);
         let count = found.flags.len();
         let string_count = found.string_flags.len();
         let mut dump = Map::new();
@@ -403,6 +428,9 @@ impl Dumper {
             ("pointer", json!(found.pointer)),
             ("to_flag", json!(found.to_flag)),
             ("to_value", json!(found.to_value)),
+            ("kind_off", json!(found.kind_off)),
+            ("map_off", json!(found.map_off)),
+            ("game_off", json!(found.game_off)),
             ("flags", Value::Object(found.flags)),
             ("count", json!(count)),
             ("map_entries", json!(found.map_entries)),

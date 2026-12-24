@@ -6,6 +6,7 @@ const BASE: u64 = 0x1_4000_0000;
 const RDATA: u32 = 0x1000;
 const DATA: u32 = 0x10_0000;
 const N: usize = 2500;
+const RECORD: usize = 32;
 
 struct Rec {
     name: String,
@@ -36,17 +37,22 @@ fn put(b: &mut [u8], off: usize, bytes: &[u8]) {
 /// A PE with one record per flag; value `i` is at `.data + i * 4`. `.data` is
 /// `extra` bytes longer in memory than in the file.
 fn write_exe(dir: &Path, recs: &[Rec], extra: u32) -> std::path::PathBuf {
-    let mut rdata = vec![0u8; recs.len() * RECORD];
+    write_exe_as(dir, recs, extra, RECORD, [0, 16, 24])
+}
+
+/// `at`: where a record of `size` bytes has its name, value and kind.
+fn write_exe_as(dir: &Path, recs: &[Rec], extra: u32, size: usize, at: [usize; 3]) -> std::path::PathBuf {
+    let mut rdata = vec![0u8; recs.len() * size];
     let mut data = Vec::new();
     for (i, r) in recs.iter().enumerate() {
         let name_at = u64::from(RDATA) + rdata.len() as u64;
         rdata.extend_from_slice(r.name.as_bytes());
-        let o = i * RECORD;
-        put(&mut rdata, o, &(BASE + name_at).to_le_bytes());
-        put(&mut rdata, o + 8, &(r.name.len() as u64).to_le_bytes());
-        put(&mut rdata, o + 16, &(BASE + u64::from(DATA) + i as u64 * 4).to_le_bytes());
-        put(&mut rdata, o + 24, &r.kind.to_le_bytes());
-        put(&mut rdata, o + 28, &r.typ.to_le_bytes());
+        let o = i * size;
+        put(&mut rdata, o + at[0], &(BASE + name_at).to_le_bytes());
+        put(&mut rdata, o + at[0] + 8, &(r.name.len() as u64).to_le_bytes());
+        put(&mut rdata, o + at[1], &(BASE + u64::from(DATA) + i as u64 * 4).to_le_bytes());
+        put(&mut rdata, o + at[2], &r.kind.to_le_bytes());
+        put(&mut rdata, o + at[2] + 4, &r.typ.to_le_bytes());
         data.extend_from_slice(&r.value.to_le_bytes());
     }
     data.truncate(data.len() - extra as usize);
@@ -74,6 +80,10 @@ fn write_exe(dir: &Path, recs: &[Rec], extra: u32) -> std::path::PathBuf {
     let path = dir.join("RobloxPlayerBeta.exe");
     std::fs::write(&path, f).expect("write");
     path
+}
+
+fn read(path: &Path) -> Result<ExeRead, String> {
+    read_checked(path, |_| Ok(())).map(|r| r.0)
 }
 
 fn read_recs(recs: &[Rec]) -> Result<ExeRead, String> {
@@ -105,6 +115,18 @@ fn a_value_past_the_file_part_of_data_is_zero() {
     let dir = tempfile::tempdir().expect("tempdir");
     let r = read(&write_exe(dir.path(), &recs(), 4)).expect("read");
     assert_eq!(r.flags["UGCValidateLipsLowerBoundU"].value.as_deref(), Some("0"));
+}
+
+#[test]
+fn works_out_records_arranged_differently() {
+    let want = read_recs(&recs()).expect("read").flags;
+    let dir = tempfile::tempdir().expect("tempdir");
+    for (size, at) in [(32, [8, 0, 24]), (48, [0, 32, 16]), (40, [0, 24, 32])] {
+        let path = write_exe_as(dir.path(), &recs(), 0, size, at);
+        let (r, _) = read_checked(&path, |r| r.vouch(Some(&earlier(0)), &[])).expect("read");
+        assert_eq!(r.flags, want, "{size} {at:?}");
+        assert!(read_checked(&path, |r| r.vouch(Some(&earlier(1)), &[])).is_err());
+    }
 }
 
 #[test]
@@ -159,4 +181,15 @@ fn fills_built_in_values_only_where_both_reads_agree() {
 
     live.values_mut().for_each(|v| *v = json!(1));
     assert!(r.compare(&live).is_err());
+}
+
+/// `ROBLOX_EXE=<RobloxPlayerBeta.exe> cargo test -p fs-dumper --release real_ -- --ignored`
+#[test]
+#[ignore = "needs a real Roblox"]
+fn real_exe_shape_is_worked_out() {
+    let path = std::env::var("ROBLOX_EXE").expect("ROBLOX_EXE");
+    let (base, rdata, data) = load_sections(Path::new(&path)).expect("sections");
+    let found = shapes(base, &rdata, &data);
+    println!("{found:?}");
+    assert!(found.contains(&USUAL));
 }

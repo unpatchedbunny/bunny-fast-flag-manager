@@ -1,7 +1,8 @@
 //! Reads flags out of `RobloxPlayerBeta.exe` on disk, without Roblox running.
 //!
 //! Most flags with a fixed address have a 32-byte record in `.rdata`: name
-//! pointer, name length, value pointer (into `.data`), kind and type. The
+//! pointer, name length, value pointer (into `.data`), kind and type. When a
+//! build arranges the rest of the record differently, that is worked out. The
 //! built-in value is what `.data` holds in the file. String-backed flags and
 //! some others (Luau's) have no such record, so this never replaces the read
 //! of the running client; it only stands in until that read exists.
@@ -17,7 +18,9 @@ use crate::mem::{is_flag_name, u32_at, u64_at};
 use crate::Probe;
 
 const HEADER: usize = 0x1000;
-const RECORD: usize = 32;
+/// How far around a record's name its other fields are looked for.
+const NEAR: isize = 0x40;
+const MAX_SHAPES: usize = 8;
 const MAX_SECTION: u32 = 256 << 20;
 const MAX_NAME: u64 = 256;
 
@@ -87,6 +90,15 @@ pub(crate) fn anchors() -> Vec<Probe> {
     .into()
 }
 
+/// Where a record's value pointer and its kind / type pair are, from its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Shape {
+    value: isize,
+    kind: isize,
+}
+
+const USUAL: Shape = Shape { value: 16, kind: 24 };
+
 struct Section {
     va: u64,
     vsize: u64,
@@ -154,32 +166,80 @@ fn builtin_of(data: &Section, rva: u64, prefix: &str) -> Option<String> {
     }
 }
 
-/// Every flag record of the exe, or why its records can't be trusted.
-pub(crate) fn read(path: &Path) -> Result<ExeRead, String> {
+/// The names in `.rdata` that could be a record's, with where they are.
+fn names(base: u64, rdata: &Section) -> impl Iterator<Item = (usize, &str)> {
+    (0..rdata.raw.len().saturating_sub(15)).step_by(8).filter_map(move |o| {
+        let len = u64_at(&rdata.raw, o + 8);
+        if !(1..=MAX_NAME).contains(&len) {
+            return None;
+        }
+        let name = rdata.at(u64_at(&rdata.raw, o).checked_sub(base)?, len as usize)?;
+        std::str::from_utf8(name).ok().filter(|n| is_flag_name(n)).map(|n| (o, n))
+    })
+}
+
+/// Record shapes that fit about as many names as the best one does. The next
+/// record's fields fit too, so what comes out still needs checking.
+fn shapes(base: u64, rdata: &Section, data: &Section) -> Vec<Shape> {
+    let raw = &rdata.raw;
+    let (mut values, mut kinds) = (HashMap::<isize, usize>::new(), HashMap::<isize, usize>::new());
+    for (o, _) in names(base, rdata) {
+        for d in (-NEAR..=NEAR).step_by(4).filter(|d| !(-7..16).contains(d)) {
+            let Some(at) = o.checked_add_signed(d).filter(|a| a + 8 <= raw.len()) else { continue };
+            if d % 8 == 0 && u64_at(raw, at).checked_sub(base).is_some_and(|rva| data.holds(rva)) {
+                *values.entry(d).or_default() += 1;
+            }
+            if prefix_of(u32_at(raw, at), u32_at(raw, at + 4)).is_some() {
+                *kinds.entry(d).or_default() += 1;
+            }
+        }
+    }
+    let likely = |votes: HashMap<isize, usize>| {
+        let best = votes.values().copied().max().unwrap_or(0);
+        let mut v: Vec<isize> =
+            votes.into_iter().filter(|(_, n)| *n >= MIN_FLAGS && n * 10 >= best * 9).map(|(d, _)| d).collect();
+        v.sort_unstable_by_key(|d| (d.abs(), *d));
+        v
+    };
+    let (values, kinds) = (likely(values), likely(kinds));
+    let mut out: Vec<Shape> =
+        values.iter().flat_map(|&value| kinds.iter().map(move |&kind| Shape { value, kind })).collect();
+    out.sort_by_key(|s| s.value.abs().max(s.kind.abs()));
+    out.truncate(MAX_SHAPES);
+    out
+}
+
+/// The exe's flag records, once `check` accepts them.
+pub(crate) fn read_checked<T>(
+    path: &Path,
+    check: impl Fn(&ExeRead) -> Result<T, String>,
+) -> Result<(ExeRead, T), String> {
     let (base, rdata, data) = load_sections(path)?;
+    let attempt = |s: Shape| {
+        let r = parse(base, &rdata, &data, s)?;
+        let v = check(&r)?;
+        Ok((r, v))
+    };
+    attempt(USUAL).or_else(|why: String| {
+        shapes(base, &rdata, &data).into_iter().filter(|s| *s != USUAL).find_map(|s| attempt(s).ok()).ok_or(why)
+    })
+}
+
+/// Every flag record of that shape, or why the records can't be trusted.
+fn parse(base: u64, rdata: &Section, data: &Section, shape: Shape) -> Result<ExeRead, String> {
     let mut flags: HashMap<String, ExeFlag> = HashMap::new();
     let mut twice: HashSet<String> = HashSet::new();
     let mut unknown = 0usize;
-    for rec in (0..rdata.raw.len().saturating_sub(RECORD - 1)).step_by(8).map(|o| &rdata.raw[o..o + RECORD]) {
-        let len = u64_at(rec, 8);
-        if !(1..=MAX_NAME).contains(&len) {
-            continue;
-        }
-        let (Some(name_rva), Some(rva)) = (u64_at(rec, 0).checked_sub(base), u64_at(rec, 16).checked_sub(base)) else {
-            continue;
-        };
-        if !data.holds(rva) {
-            continue;
-        }
-        let Some(name) = rdata.at(name_rva, len as usize).and_then(|b| std::str::from_utf8(b).ok()) else { continue };
-        if !is_flag_name(name) {
-            continue;
-        }
-        let Some(prefix) = prefix_of(u32_at(rec, 24), u32_at(rec, 28)) else {
+    let raw = &rdata.raw;
+    for (o, name) in names(base, rdata) {
+        let near = |d: isize| o.checked_add_signed(d).filter(|a| a + 8 <= raw.len());
+        let (Some(value), Some(kind)) = (near(shape.value), near(shape.kind)) else { continue };
+        let Some(rva) = u64_at(raw, value).checked_sub(base).filter(|rva| data.holds(*rva)) else { continue };
+        let Some(prefix) = prefix_of(u32_at(raw, kind), u32_at(raw, kind + 4)) else {
             unknown += 1;
             continue;
         };
-        let flag = ExeFlag { rva, prefix, value: builtin_of(&data, rva, prefix) };
+        let flag = ExeFlag { rva, prefix, value: builtin_of(data, rva, prefix) };
         if flags.get(name).is_some_and(|f| *f != flag) {
             twice.insert(name.to_string());
         } else {
@@ -261,6 +321,19 @@ impl ExeRead {
         } else {
             Ok((common, moved))
         }
+    }
+
+    /// Addresses and prefixes, for finding the running client's layout.
+    pub fn known(&self) -> HashMap<String, (u64, &'static str)> {
+        self.flags.iter().map(|(n, f)| (n.clone(), (f.rva, f.prefix))).collect()
+    }
+
+    /// Type and built-in value of the flags both reads agree on.
+    pub fn meta_for(&self, live: &Map<String, Value>) -> Map<String, Value> {
+        live.iter()
+            .filter_map(|(n, rva)| Some((n, self.flags.get(n).filter(|f| rva.as_u64() == Some(f.rva))?)))
+            .map(|(n, f)| (n.clone(), json!([f.prefix, f.value])))
+            .collect()
     }
 
     /// Put the exe's built-in values into the running client's `meta` where

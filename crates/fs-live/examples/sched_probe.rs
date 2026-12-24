@@ -10,6 +10,7 @@ fn main() {
     let dump: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
     let pid = fs_win::find_pids(fs_dumper::PLAYER_EXE).into_iter().next().expect("Roblox is not running");
     let s = Session::attach(pid, &dump).expect("attach");
+    println!("built-in numbers still held: {:?}", s.builtin_share(&dump));
     for _ in 0..2 {
         let t0 = Instant::now();
         let d = s.frame_delay();

@@ -14,13 +14,18 @@ use fs_service::fs_core::console::Console;
 use fs_service::fs_core::names::{clean_flag_name, FlagType};
 use fs_service::{EarlyPlan, Live, LiveFlags, LiveWrite, LockResult, RobloxPort};
 use parking_lot::Mutex;
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 /// How long a live session is trusted before checking Roblox still runs.
 const PID_RECHECK: Duration = Duration::from_secs(1);
 /// How long a failed open is remembered before trying again.
 const RETRY_OPEN: Duration = Duration::from_secs(5);
 const READ_WAIT: Duration = Duration::from_secs(30);
+/// Share of built-in numbers a client must hold for the exe's list to be used on it.
+const MIN_BUILTIN_SHARE: f64 = 0.5;
+
+/// Client, when it was opened, and the session unless that failed.
+type Bare = (u32, Instant, Option<Arc<LiveSession>>);
 
 /// [`RobloxPort`] backed by the real machine.
 pub struct SystemRoblox {
@@ -29,6 +34,10 @@ pub struct SystemRoblox {
     console: Arc<Console>,
     live: Mutex<Option<(Arc<LiveSession>, Instant)>>,
     failed: Mutex<Option<(u32, String, Instant)>>,
+    /// The flags in the exe of a build whose running client couldn't be read.
+    exe_list: Mutex<Option<(String, Option<Arc<Value>>)>>,
+    /// A session without flags, for the frame limiter while there is no other.
+    bare: Mutex<Option<Bare>>,
     latest: Arc<Mutex<Latest>>,
     guards: Arc<AtomicUsize>,
     list_changed: Arc<AtomicBool>,
@@ -49,6 +58,8 @@ impl SystemRoblox {
             console,
             live: Mutex::new(None),
             failed: Mutex::new(None),
+            exe_list: Mutex::new(None),
+            bare: Mutex::new(None),
             latest: Arc::default(),
             guards: Arc::default(),
             list_changed: Arc::default(),
@@ -137,6 +148,30 @@ impl SystemRoblox {
         self.install.as_ref().map_or(none, f)
     }
 
+    /// The flags in the running exe, once reading the client itself failed.
+    fn exe_fallback(&self, pid: u32, build: &str) -> Option<Arc<Value>> {
+        if !self.dumper.has_failed(pid) {
+            return None;
+        }
+        let mut held = self.exe_list.lock();
+        if held.as_ref().is_none_or(|(b, _)| b != build) {
+            let exe = process::running_version_dir()?.join(PLAYER_PROCESS);
+            *held = Some((build.to_string(), self.dumper.read_exe(&exe, build).map(Arc::new)));
+        }
+        held.as_ref()?.1.clone()
+    }
+
+    fn session(&self, s: Session, partial: bool) -> LiveSession {
+        LiveSession {
+            s,
+            partial,
+            dumper: self.dumper.clone(),
+            wrote: AtomicBool::new(false),
+            written: Mutex::default(),
+            list_changed: self.list_changed.clone(),
+        }
+    }
+
     fn open_live(&self, pid: u32, wait: bool) -> Result<Arc<LiveSession>, String> {
         let (_, build) =
             Dumper::running_build().filter(|(p, _)| *p == pid).ok_or("can't see which Roblox version is running")?;
@@ -152,22 +187,26 @@ impl SystemRoblox {
             }
             dump = self.dumper.saved_for_build(&build);
         }
-        let dump = dump.ok_or_else(|| format!("Bunny Fast Flag Manager hasn't read {build} yet"))?;
+        let partial = dump.is_none();
+        let dump = dump
+            .map(Arc::new)
+            .or_else(|| self.exe_fallback(pid, &build))
+            .ok_or_else(|| format!("Bunny Fast Flag Manager hasn't read {build} yet"))?;
         let t0 = Instant::now();
         let s = Session::attach(pid, &dump)?;
+        if partial && s.builtin_share(&dump).is_none_or(|n| n < MIN_BUILTIN_SHARE) {
+            return Err(format!("the flags in the exe of {build} don't match the running game"));
+        }
         self.console.ok(format!(
             "[+] Connected to Roblox (PID {pid}): found {} flags in the running game ({} of them text) in {:.2}s",
             s.len(),
             s.text_count(),
             t0.elapsed().as_secs_f64()
         ));
-        let live = LiveSession {
-            s,
-            dumper: self.dumper.clone(),
-            wrote: AtomicBool::new(false),
-            written: Mutex::default(),
-            list_changed: self.list_changed.clone(),
-        };
+        if partial {
+            self.console.warn("[!] Using the flag list in Roblox's exe, as reading the running game failed. Text flags and a few others are missing until that works");
+        }
+        let live = self.session(s, partial);
         live.merge_late();
         Ok(Arc::new(live))
     }
@@ -230,7 +269,11 @@ impl RobloxPort for SystemRoblox {
         if have_build == Some(running.as_str()) {
             return None;
         }
-        self.dumper.saved_for_build(&running)
+        self.dumper.saved_for_build(&running).or_else(|| {
+            // Only for want of any list: the last build's has the text flags too.
+            let pid = have_build.is_none().then(process::running_pid)??;
+            self.exe_fallback(pid, &running).map(|d| (*d).clone())
+        })
     }
     fn launch(&self, args: &str, early: Option<EarlyPlan>) -> Result<u32, String> {
         let dir = self.launch_dir().ok_or("Roblox isn't installed")?;
@@ -298,7 +341,7 @@ impl RobloxPort for SystemRoblox {
         {
             let mut cur = self.live.lock();
             match cur.as_mut() {
-                Some((s, at)) if s.s.pid() == pid => {
+                Some((s, at)) if s.s.pid() == pid && !(s.partial && !self.dumper.has_failed(pid)) => {
                     *at = Instant::now();
                     return Live::Ready(s.clone());
                 }
@@ -322,12 +365,33 @@ impl RobloxPort for SystemRoblox {
             }
         }
     }
+    fn live_fps(&self) -> Live {
+        let why = match self.live(false) {
+            Live::Unavailable(why) => why,
+            live => {
+                *self.bare.lock() = None;
+                return live;
+            }
+        };
+        let Some((pid, build)) = Dumper::running_build() else { return Live::Unavailable(why) };
+        let mut bare = self.bare.lock();
+        if bare.as_ref().is_none_or(|(p, at, s)| *p != pid || (s.is_none() && at.elapsed() > RETRY_OPEN)) {
+            let s = Session::attach(pid, &json!({"build": build})).ok();
+            *bare = Some((pid, Instant::now(), s.map(|s| Arc::new(self.session(s, true)))));
+        }
+        match bare.as_ref().and_then(|b| b.2.clone()) {
+            Some(s) => Live::Ready(s),
+            None => Live::Unavailable(why),
+        }
+    }
 }
 
 /// A live session that tells the reader once this client holds written
 /// values, so a later read of it isn't taken as its original values.
 struct LiveSession {
     s: Session,
+    /// Without the running client's own flag list: replaced once that is read.
+    partial: bool,
     dumper: Arc<Dumper>,
     wrote: AtomicBool,
     written: Mutex<HashSet<String>>,

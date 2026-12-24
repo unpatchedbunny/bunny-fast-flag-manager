@@ -112,7 +112,7 @@ impl Studio {
         if !on && held.is_none() {
             return;
         }
-        let Live::Ready(c) = self.live(false) else {
+        let Live::Ready(c) = self.inner.roblox.live_fps() else {
             if self.inner.roblox.running_pid().is_none() {
                 self.inner.live.lock().fps.live = None;
             }

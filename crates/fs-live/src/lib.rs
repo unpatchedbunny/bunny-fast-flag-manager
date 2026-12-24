@@ -21,6 +21,7 @@ const STRING_WALK_BUDGET: Duration = Duration::from_secs(10);
 /// Longest text MSVC keeps inside the `std::string` itself.
 const SSO_CAP: usize = 15;
 const MAX_TEXT: usize = 4096;
+const BUILTIN_SAMPLE: usize = 200;
 const PAGE_NOACCESS: u32 = 0x01;
 const REWALK_EVERY: Duration = Duration::from_secs(30);
 const REWALK_MAX: u32 = 6;
@@ -158,7 +159,7 @@ impl Session {
             .and_then(Value::as_object)
             .map(|m| m.keys().cloned().collect())
             .unwrap_or_default();
-        let walk: Value = ["pointer", "string_vtable", "to_flag", "to_value"]
+        let walk: Value = ["pointer", "string_vtable", "to_flag", "to_value", "kind_off", "map_off", "game_off"]
             .iter()
             .filter_map(|k| dump.get(*k).map(|v| (k.to_string(), v.clone())))
             .collect::<serde_json::Map<_, _>>()
@@ -235,6 +236,27 @@ impl Session {
             self.rewalk_wanted.store(false, Ordering::Release);
         }
         self.add_text_slots()
+    }
+
+    /// Share of `dump`'s distinctive built-in numbers this client still holds;
+    /// `None` when it lists too few to tell.
+    pub fn builtin_share(&self, dump: &Value) -> Option<f64> {
+        let ints: Vec<(u64, i32)> = dump
+            .get("meta")?
+            .as_object()?
+            .iter()
+            .filter(|(_, m)| m[0].as_str().is_some_and(|p| p.ends_with("Int")))
+            .filter_map(|(n, m)| Some((dump["flags"].get(n)?.as_u64()?, m[1].as_str()?.parse().ok()?)))
+            .filter(|(_, v)| !(-1..=1).contains(v))
+            .collect();
+        let m = self.target.mem();
+        let sample: Vec<bool> = ints
+            .iter()
+            .step_by((ints.len() / BUILTIN_SAMPLE).max(1))
+            .take(BUILTIN_SAMPLE)
+            .map(|(rva, v)| m.read(self.base + rva, 4, false).as_deref() == Some(v.to_le_bytes().as_slice()))
+            .collect();
+        (sample.len() >= BUILTIN_SAMPLE / 4).then(|| sample.iter().filter(|h| **h).count() as f64 / sample.len() as f64)
     }
 
     /// Clean names of the flags the game being played sets to its own values.

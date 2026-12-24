@@ -1,5 +1,5 @@
 //! Locking flags against Roblox's own reloads: a flag descriptor's kind byte
-//! (descriptor + 0x10; 1 = F, 2 = DF, 4 = SF) is set to 1, so the config
+//! (where the read found it; 1 = F, 2 = DF, 4 = SF) is set to 1, so the config
 //! reload treats the flag as fixed. Descriptors are found on the heap by
 //! their value pointer (descriptor + ToValue). Before any write, the
 //! kind/type pair must read as a real descriptor's.
@@ -20,7 +20,6 @@ const MAX_CHUNKS: usize = 32;
 const MEM_PRIVATE: u32 = 0x2_0000;
 const PAGE_GUARD: u32 = 0x100;
 const WRITABLE: [u32; 4] = [0x04, 0x08, 0x40, 0x80];
-const KIND_OFF: u64 = 0x10;
 const KINDS: [u32; 3] = [1, 2, 4];
 const TYPES: [u32; 4] = [1, 2, 3, 4];
 
@@ -46,7 +45,8 @@ impl Session {
     /// the layout makes no sense.
     fn attr_back(&self) -> Option<u64> {
         let tv = self.walk.get("to_value").and_then(serde_json::Value::as_u64).unwrap_or(fs_dumper::DEFAULT_TO_VALUE);
-        tv.checked_sub(KIND_OFF).filter(|b| *b >= 8 && b % 8 == 0)
+        let kind = self.walk.get("kind_off").map_or(Some(fs_dumper::DEFAULT_KIND_OFF), serde_json::Value::as_u64)?;
+        tv.checked_sub(kind).filter(|b| *b >= 8 && b % 8 == 0)
     }
 
     fn set_kind_byte(&self, attr: u64) -> bool {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Keeps working after more Roblox updates.** When Roblox moves its flags around in memory, Bunny Fast Flag Manager works out the new places by itself. If the running game can't be read at all, it uses the flag list in Roblox's exe, after checking it against the game.
+- FPS Unlocker no longer needs the flag list, so it can work even when the flags can't be read.
 - **Turbo keeps every flag you set.** Some games set their own value for certain flags when you join. Turbo now puts yours back for all of them, not only for dynamic (`DF`) flags.
 - The Browser's **Server** column no longer takes a game's own value for the server's, and the Console says when a game sets its own flags.
 - **FPS Unlocker** now changes the frame rate in the game you have open, right away. It is off until you turn it on: it changes Roblox's frame limiter, not a flag, so the risk to your account may be higher.
