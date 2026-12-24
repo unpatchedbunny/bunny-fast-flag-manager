@@ -17,6 +17,8 @@ struct FakeLive {
     delay: Mutex<Option<f64>>,
     born: Mutex<Option<std::time::SystemTime>>,
     wrote: Mutex<std::collections::HashSet<String>>,
+    /// Runs once, during the next read.
+    on_read: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl LiveFlags for FakeLive {
@@ -36,6 +38,10 @@ impl LiveFlags for FakeLive {
         self.has(name) && ty != FlagType::String
     }
     fn read(&self, name: &str, _ty: FlagType) -> Option<String> {
+        let hook = self.on_read.lock().take();
+        if let Some(f) = hook {
+            f();
+        }
         self.mem.lock().get(fs_core::names::clean_flag_name(name)).cloned()
     }
     fn write(&self, name: &str, _ty: FlagType, value: &str) -> LiveWrite {
@@ -398,6 +404,81 @@ fn turning_flags_off_follows_the_reset_setting() {
     let flags = s.inner.state.lock().flags.clone();
     s.revert_all_live(&flags);
     assert_eq!((mem("Rate"), mem("Read1")), ("15".into(), "7".into()), "the flag that was off is left alone");
+}
+
+#[test]
+fn flags_that_leave_the_list_give_the_game_its_values_back() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
+    let s = &r.studio;
+    let set = |n: &str, v: &str| r.roblox.live.mem.lock().insert(n.into(), v.into());
+    let mem = |n: &str| r.roblox.live.read(n, FlagType::Int).unwrap();
+    let both = || format!("{} {}", mem("Rate"), mem("Read1"));
+    let undo = |applies: usize| {
+        s.restore_history(s.get_history()[0]["id"].as_str().unwrap());
+        s.inject_user();
+        wait_for_apply(&r, applies);
+        assert_eq!(both(), "99 50");
+    };
+    set("Read1", "7");
+    s.add_flag("FIntRead1", "50");
+    s.import_preset_from_config("Only Read1", None);
+    s.add_flag("DFIntRate", "99");
+    s.inject_user();
+    wait_for_apply(&r, 1);
+
+    s.remove_flags(&["DFIntRate".into()]);
+    assert_eq!(both(), "15 50", "removed");
+    undo(2);
+    s.clear_all();
+    assert_eq!(both(), "15 7", "cleared");
+    undo(3);
+    let id = s.get_presets()[0]["id"].as_str().unwrap().to_string();
+    s.apply_preset(&id);
+    assert_eq!(both(), "15 50", "a preset without it");
+    undo(4);
+    s.toggle_flag_apply("DFIntRate");
+    s.clear_all();
+    assert_eq!(both(), "15 7", "turned off, but not applied yet");
+
+    set("Read2", "3");
+    set("Read3", "8");
+    s.add_flag("FIntRead2", "5");
+    s.add_flag("FIntRead3", "8");
+    s.clear_all();
+    assert_eq!((mem("Read2"), mem("Read3")), ("3".into(), "1".into()), "never applied; from the settings file");
+}
+
+#[test]
+fn reset_to_default_puts_flags_back_and_keeps_them_in_the_backup() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
+    let root = r._dir.path();
+    std::fs::write(root.join("server_values.json"), r#"{"version":1,"values":{"Rate":["16",1]}}"#).unwrap();
+    r.studio.add_flag("DFIntRate", "99");
+    r.studio.inject_user();
+    wait_for_apply(&r, 1);
+    assert_eq!(r.studio.reset_to_defaults()["ok"], true);
+    assert_eq!(r.roblox.live.read("Rate", FlagType::Int).as_deref(), Some("16"));
+    let backup = std::fs::read_dir(root.join("reset_backups")).unwrap().next().unwrap().unwrap().path();
+    assert!(std::fs::read_to_string(backup.join("user_flags.json")).unwrap().contains("DFIntRate"));
+}
+
+#[test]
+fn a_flag_removed_during_enforcement_stays_out_of_the_game() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
+    let s = &r.studio;
+    s.add_flag("DFIntRate", "99");
+    s.inject_user();
+    wait_for_apply(&r, 1);
+    while s.inner.apply.lock().running {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let me = s.clone();
+    *r.roblox.live.on_read.lock() = Some(Box::new(move || {
+        me.remove_flags(&["DFIntRate".into()]);
+    }));
+    s.enforce(s.loop_cfg(), true, &mut 0);
+    assert!(r.roblox.live.on_read.lock().is_none());
+    assert_eq!(r.roblox.live.read("Rate", FlagType::Int).as_deref(), Some("15"));
 }
 
 #[test]

@@ -226,6 +226,8 @@ impl Studio {
     pub fn reset_to_defaults(&self) -> Value {
         self.console().info("[*] Reset to default: backing up and clearing Bunny Fast Flag Manager's data...");
         self.clear_clientapp_json();
+        // Read now: the flags go back to these after their file is gone.
+        self.inner.server.lock().get("");
         let root = self.inner.paths.root().to_path_buf();
         let backups = self.inner.paths.reset_backups();
         let dest = backups.join(chrono_stamp());
@@ -253,10 +255,10 @@ impl Studio {
             self.console().error(format!("[-] Reset failed: {e}"));
             return json!({"ok": false, "error": e.to_string()});
         }
+        self.change_list(None, Vec::clear);
         {
             let mut st = self.inner.state.lock();
             st.settings = Settings::load(&self.inner.paths.settings());
-            st.flags.clear();
             st.presets = fs_core::presets::Presets::load(&self.inner.paths.presets()).0;
             st.known = std::sync::Arc::new(fs_core::known::KnownFlags::default());
         }

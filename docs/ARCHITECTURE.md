@@ -66,10 +66,14 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
   joined and undoes it when they are left. It lists them in a map next to the
   flag map (`fs-dumper::game_flags`); those are never saved as server values.
 - **What a flag goes back to.** `Studio::reset_value` decides it for every
-  reset, for Flags off and for one flag turned off. *Server* is the saved server
-  value, else what the game held before the first write, else the built-in one.
-  *Original* is the built-in value, else the server's. The *Reset flags to*
-  setting picks one where the user didn't.
+  reset, for Flags off, for one flag turned off and for flags that leave the
+  list. *Server* is the saved server value, else what the game held before the
+  first write, else the built-in one. *Original* is the built-in value, else the
+  server's. The *Reset flags to* setting picks one where the user didn't.
+- **Flags that leave the list.** Only `Studio::change_list` takes flags out. It
+  puts Roblox's values back in the running client under the lock the list
+  changes under, and the enforcement loop checks for a change under that lock
+  before each write, so a removed flag can't come back.
 - **FPS Unlocker.** `fs-live/src/sched.rs` finds Roblox's task scheduler by its
   shape among the image's globals. It tries the layout of current builds first,
   then works the layout out; when that is unclear it writes nothing. The shape

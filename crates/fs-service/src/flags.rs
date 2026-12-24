@@ -10,6 +10,7 @@ use fs_core::known::{KnownFlags, Renamed};
 use fs_core::{clientapp, history, payload, route};
 use serde_json::{json, Value};
 
+use crate::live::Back;
 use crate::{Studio, UiEvent};
 
 fn not_found(name: &str) -> Value {
@@ -177,9 +178,8 @@ impl Studio {
             return json!({"ok": false, "error": format!("No new name found for {name}")});
         };
         let undo = self.snapshot(&format!("Before renaming {name}"));
-        {
-            let mut st = self.inner.state.lock();
-            let Some(f) = st.flags.iter_mut().find(|f| f.name == name) else { return not_found(name) };
+        self.change_list(None, |list| {
+            let Some(f) = list.iter_mut().find(|f| f.name == name) else { return };
             f.name.clone_from(&new);
             if let Some(t) = known.type_of(&new) {
                 f.ty = t.as_str().into();
@@ -188,7 +188,7 @@ impl Studio {
             f.original_captured = false;
             f.status = None;
             f.live = false;
-        }
+        });
         self.console().ok(format!("[+] {name} is now {new}"));
         self.commit();
         json!({"ok": true, "name": new, "undo_id": undo})
@@ -246,21 +246,27 @@ impl Studio {
     }
 
     pub fn remove_flags(&self, names: &[String]) -> Value {
+        let r = self.take_out(names, None);
+        json!({"ok": true, "undo_id": r.undo, "removed": r.removed})
+    }
+
+    /// Remove flags; `pick` is the value the user wants back in the running game.
+    pub(crate) fn take_out(&self, names: &[String], pick: Option<&str>) -> TakenOut {
         let undo = self.snapshot(&format!("Before removing {} flag(s)", names.len()));
-        let removed = {
-            let mut st = self.inner.state.lock();
-            let before = st.flags.len();
-            st.flags.retain(|f| !names.contains(&f.name));
-            before - st.flags.len()
-        };
+        let mut removed = 0;
+        let back = self.change_list(pick, |list| {
+            let before = list.len();
+            list.retain(|f| !names.contains(&f.name));
+            removed = before - list.len();
+        });
         self.console().ok(format!("[+] Removed {removed} flag(s)"));
         self.commit();
-        json!({"ok": true, "undo_id": undo, "removed": removed})
+        TakenOut { undo, removed, back }
     }
 
     pub fn clear_all(&self) -> Value {
         let undo = self.snapshot("Before clear all");
-        self.inner.state.lock().flags.clear();
+        self.change_list(None, Vec::clear);
         self.console().ok("[+] Cleared all flags");
         self.commit();
         json!({"ok": true, "undo_id": undo})
@@ -652,12 +658,19 @@ impl Studio {
         };
         let action = snap.get("action").and_then(Value::as_str).unwrap_or("snapshot").to_string();
         let undo = self.snapshot(&format!("Before restoring \"{action}\""));
-        self.inner.state.lock().flags = history::flags_of(&snap);
+        self.change_list(None, |list| *list = history::flags_of(&snap));
         self.console().ok(format!("[+] Restored history snapshot: {action}"));
         self.commit();
         self.emit(UiEvent::Refresh);
         json!({"ok": true, "undo_id": undo})
     }
+}
+
+pub(crate) struct TakenOut {
+    undo: Option<String>,
+    removed: usize,
+    /// The flags put back in the running game, and to what.
+    pub(crate) back: Vec<(String, Back)>,
 }
 
 /// The flag's name in this Roblox version when Roblox renamed it, unless the

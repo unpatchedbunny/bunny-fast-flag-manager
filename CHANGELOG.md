@@ -13,6 +13,7 @@
 - A key bound to an FPS flag now switches the FPS cap while a cap is on.
 - Fixed **Reset to Server**, which put back the original value instead, and the **Reset flags to** setting, which did nothing. It now also decides what flags go back to when you turn them off.
 - Reset in the Editor also works while Roblox is closed, and History can undo every reset.
+- **Removed flags leave the running game too.** Remove, Clear All, switching presets, restoring from History and Reset to default now put Roblox's value back right away. Before, your value stayed until Roblox restarted.
 - Fixed Auto Apply missing the new game when Roblox was closed and opened again within about a second.
 - If the running game can't be read when your flags are applied, they are now applied as soon as it can be.
 - FPS Unlocker is stricter in a Roblox version it doesn't know: it only changes a value it is sure about.

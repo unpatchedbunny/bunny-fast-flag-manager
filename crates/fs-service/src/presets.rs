@@ -123,14 +123,10 @@ impl Studio {
             })
             .collect();
         let n = new_flags.len();
-        let auto = {
-            let mut st = self.inner.state.lock();
-            st.flags = new_flags;
-            st.settings.auto_apply()
-        };
+        self.change_list(None, |list| *list = new_flags);
         self.save_flags();
         self.console().ok(format!("[+] Applied preset '{pname}' ({n} flags)"));
-        if auto {
+        if self.inner.state.lock().settings.auto_apply() {
             self.inject(false);
         } else {
             self.clear_clientapp_json();

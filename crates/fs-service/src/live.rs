@@ -1,6 +1,7 @@
 //! Live writes: Apply into the running client, the loop that keeps flags
 //! set, Flags off putting values back, and the Browser's one-flag edits.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -15,7 +16,7 @@ use fs_core::names::{
 };
 use serde_json::{json, Value};
 
-use crate::{Live, LiveFlags, LiveWrite, Studio};
+use crate::{Live, LiveFlags, LiveWrite, State, Studio};
 
 use crate::server::{Loaded, SETTLE as SERVER_SETTLE};
 
@@ -40,7 +41,7 @@ pub(crate) enum LiveApply {
 }
 
 /// A value a flag goes back to, and which one it is: "server" or "original".
-type Back = (String, &'static str);
+pub(crate) type Back = (String, &'static str);
 
 pub(crate) fn live_type(f: &UserFlag) -> FlagType {
     infer_type_from_name(&f.name).or_else(|| FlagType::parse(&f.ty)).unwrap_or_else(|| infer_type(&f.value))
@@ -417,31 +418,116 @@ impl Studio {
         }
     }
 
-    /// Put Roblox's value back for every flag in the running client and stop
-    /// keeping them set. `None` when Roblox can't be written.
+    /// Flags off: put Roblox's values back in the running client and stop
+    /// keeping flags set. `None` when Roblox can't be written.
     pub(crate) fn revert_all_live(&self, flags: &[UserFlag]) -> Option<usize> {
         {
             let mut ls = self.inner.live.lock();
             (ls.applied_pid, ls.owed) = (None, false);
         }
         let Live::Ready(c) = self.live(true) else { return None };
-        let (known, fps_on, to) = {
+        let (done, stuck) = {
             let st = self.inner.state.lock();
-            (st.known.clone(), st.settings.fps_unlocker_enabled(), st.settings.reset_target())
+            self.inner.edits.fetch_add(1, Ordering::AcqRel);
+            self.put_back(&st, &*c, flags.iter(), None)
         };
-        let mut n = 0;
-        for f in flags {
-            let ty = live_type(f);
-            // Never written here: Roblox's own value is still in place.
-            let unused = !f.enabled && !c.was_written(&f.name) || fps_on && is_fps_flag(&f.name);
-            if unused || is_log(&f.name, &known) || !c.fits(&f.name, ty) {
-                continue;
-            }
-            if let Some((v, _)) = self.reset_value(f, &known, to, true) {
-                n += usize::from(c.write(&f.name, ty, &v) == LiveWrite::Done);
+        self.log_stuck(&stuck);
+        Some(done.len())
+    }
+
+    /// Change the user's list. A flag that is no longer on in it gives the
+    /// running client Roblox's value back at once: `pick` ("server" or
+    /// "original"), else what the "Reset flags to" setting says.
+    pub(crate) fn change_list(
+        &self,
+        pick: Option<&str>,
+        change: impl FnOnce(&mut Vec<UserFlag>),
+    ) -> Vec<(String, Back)> {
+        let live = self.live(false);
+        let mut st = self.inner.state.lock();
+        let before = st.flags.clone();
+        change(&mut st.flags);
+        self.inner.edits.fetch_add(1, Ordering::AcqRel);
+        let old: HashMap<&str, &UserFlag> = before.iter().map(|f| (f.clean_name(), f)).collect();
+        for f in &mut st.flags {
+            let Some(o) = old.get(f.clean_name()) else { continue };
+            f.live = o.live;
+            if o.original_captured {
+                f.original_value.clone_from(&o.original_value);
+                f.original_captured = true;
             }
         }
-        Some(n)
+        let on: HashSet<&str> = st.flags.iter().filter(|f| f.enabled).map(UserFlag::clean_name).collect();
+        let gone: Vec<&UserFlag> =
+            before.iter().filter(|f| (f.enabled || f.live) && !on.contains(f.clean_name())).collect();
+        let c = match live {
+            Live::Ready(c) if !gone.is_empty() => c,
+            Live::Unavailable(why) if !gone.is_empty() => {
+                self.console().warn(format!(
+                    "[!] {} removed flag(s) may keep your value until Roblox restarts: {why}",
+                    gone.len()
+                ));
+                return Vec::new();
+            }
+            _ => return Vec::new(),
+        };
+        let (done, stuck) = self.put_back(&st, &*c, gone.into_iter(), pick);
+        for f in st.flags.iter_mut().filter(|f| f.live && !f.enabled) {
+            f.live = !done.iter().any(|(name, _)| clean_flag_name(name) == f.clean_name());
+        }
+        drop(st);
+        match &done[..] {
+            [] => {}
+            [(name, (value, _))] => {
+                self.console().ok(format!("[+] Put {name} back to {value} in the running game"));
+            }
+            all => {
+                self.console().ok(format!("[+] Put {} flags back to Roblox's values in the running game", all.len()));
+            }
+        }
+        self.log_stuck(&stuck);
+        done
+    }
+
+    /// Give the running client Roblox's value for each of `flags` that holds
+    /// the user's. Returns those, and the names it couldn't do it for.
+    fn put_back<'a>(
+        &self,
+        st: &State,
+        c: &dyn LiveFlags,
+        flags: impl Iterator<Item = &'a UserFlag>,
+        pick: Option<&str>,
+    ) -> (Vec<(String, Back)>, Vec<String>) {
+        let (fps_on, to) = (st.settings.fps_unlocker_enabled(), pick.unwrap_or(st.settings.reset_target()));
+        let (mut done, mut stuck) = (Vec::new(), Vec::new());
+        for f in flags.filter(|f| f.enabled || f.live) {
+            let ty = live_type(f);
+            if fps_on && is_fps_flag(&f.name) || is_log(&f.name, &st.known) || !c.fits(&f.name, ty) {
+                continue;
+            }
+            // Written here, or read by Roblox from its settings file. Any
+            // other value is Roblox's own: left alone unless the user picked one.
+            let theirs = || c.read(&f.name, ty).is_some_and(|v| !should_write(Some(&v), &f.value, ty));
+            if pick.is_none() && !c.was_written(&f.name) && !theirs() {
+                continue;
+            }
+            match self.reset_value(f, &st.known, to, true) {
+                Some(back) if c.write(&f.name, ty, &back.0) == LiveWrite::Done => done.push((f.name.clone(), back)),
+                _ => stuck.push(f.name.clone()),
+            }
+        }
+        (done, stuck)
+    }
+
+    fn log_stuck(&self, names: &[String]) {
+        if names.is_empty() {
+            return;
+        }
+        let more = if names.len() > 3 { format!(", +{}", names.len() - 3) } else { String::new() };
+        self.console().warn(format!(
+            "[!] Your value stays in the running game until Roblox restarts: {}{more}",
+            names[..names.len().min(3)].join(", ")
+        ));
     }
 
     /// Watches for Roblox (Auto Apply on a new client) and keeps applied
@@ -558,13 +644,13 @@ impl Studio {
         if self.inner.apply.lock().running {
             return 0;
         }
+        let edits = self.inner.edits.load(Ordering::Acquire);
         let (applied, skip) = {
             let ls = self.inner.live.lock();
             let Some(applied) = ls.applied_pid else { return 0 };
             (applied, ls.unwritable.clone())
         };
         let known = self.known();
-        let edits = self.inner.edits.load(Ordering::Acquire);
         let list: Vec<(String, String, FlagType)> = {
             let st = self.inner.state.lock();
             if st.settings.killswitch_active() {
@@ -599,6 +685,12 @@ impl Studio {
             if !should_write(now.as_deref(), &value, ty) {
                 continue;
             }
+            // The flag may have left the list since, with Roblox's value put
+            // back: that counts `edits` up under this lock.
+            let _list = self.inner.state.lock();
+            if self.inner.edits.load(Ordering::Acquire) != edits {
+                break;
+            }
             match c.write(&name, ty, &value) {
                 LiveWrite::Done if now.is_some() => again.push(name),
                 LiveWrite::Done => {}
@@ -625,9 +717,6 @@ impl Studio {
 
     /// Write one flag's configured value into the running client now (Browser).
     pub fn apply_one_live(&self, name: &str) -> Value {
-        let Some(f) = self.inner.state.lock().flags.iter().find(|f| f.name == name).cloned() else {
-            return json!({"ok": false, "reason": "not_found"});
-        };
         let c = match self.live(true) {
             Live::NotRunning => return json!({"ok": false, "reason": "not_attached"}),
             Live::Unavailable(why) => return json!({"ok": false, "reason": "gated", "message": why}),
@@ -636,25 +725,23 @@ impl Studio {
         if self.inner.apply.lock().running {
             return json!({"ok": false, "reason": "busy"});
         }
-        let known = self.known();
-        if is_log(name, &known) {
+        let mut st = self.inner.state.lock();
+        if is_log(name, &st.known) {
             return json!({"ok": false, "reason": "json_only_type"});
         }
-        let ty = live_type(&f);
+        // It may be gone or off by now: opening the client can take a while.
+        let Some(f) = st.flags.iter_mut().find(|f| f.name == name && f.enabled) else {
+            return json!({"ok": false, "reason": "not_found"});
+        };
+        let ty = live_type(f);
         let res = c.write(name, ty, &f.value);
         let verified = res == LiveWrite::Done && !should_write(c.read(name, ty).as_deref(), &f.value, ty);
-        let status = match &res {
-            LiveWrite::Done => Some("success"),
-            LiveWrite::Stale(_) | LiveWrite::Failed(_) => Some("failed"),
-            _ => None,
-        };
-        if let Some(status) = status {
-            let mut st = self.inner.state.lock();
-            if let Some(t) = st.flags.iter_mut().find(|t| t.name == name) {
-                t.status = Some(status.into());
-                t.live |= res == LiveWrite::Done;
-            }
+        match &res {
+            LiveWrite::Done => (f.status, f.live) = (Some("success".into()), true),
+            LiveWrite::Stale(_) | LiveWrite::Failed(_) => f.status = Some("failed".into()),
+            _ => {}
         }
+        drop(st);
         match res {
             LiveWrite::Done => {
                 self.inner.live.lock().applied_pid = Some(c.pid());
@@ -701,14 +788,10 @@ impl Studio {
 
     /// The flag a reset is for, and what it goes back to: `target`, else the
     /// "Reset flags to" setting.
-    fn reset_of(
-        &self,
-        find: impl Fn(&UserFlag) -> bool,
-        target: Option<&str>,
-    ) -> Option<(UserFlag, &'static str, Option<Back>)> {
+    fn reset_of(&self, name: &str, target: Option<&str>) -> Option<(UserFlag, &'static str, Option<Back>)> {
         let (f, to, known) = {
             let st = self.inner.state.lock();
-            let f = st.flags.iter().find(|f| find(f))?.clone();
+            let f = st.flags.iter().find(|f| f.name == name)?.clone();
             let to = match target {
                 Some("server") => "server",
                 Some("original") => "original",
@@ -723,7 +806,7 @@ impl Studio {
     /// Editor › Reset to Server / Original: the flag takes that value, in the
     /// list and in the running client.
     pub fn revert_flag_to_original(&self, name: &str, target: Option<&str>) -> Value {
-        let Some((f, to, back)) = self.reset_of(|f| f.name == name, target) else {
+        let Some((f, to, back)) = self.reset_of(name, target) else {
             self.console().warn(format!("[*] {name} is not in your configuration."));
             return json!({"ok": false, "reason": "not_found"});
         };
@@ -753,12 +836,12 @@ impl Studio {
     /// client.
     pub fn browser_reset(&self, name: &str, target: Option<&str>) -> Value {
         let clean = clean_flag_name(name);
-        let Some((f, _, back)) = self.reset_of(|f| f.clean_name() == clean, target) else {
+        let full = self.inner.state.lock().flags.iter().find(|f| f.clean_name() == clean).map(|f| f.name.clone());
+        let Some(full) = full else {
             return json!({"ok": true, "reverted": false});
         };
-        self.remove_flags(std::slice::from_ref(&f.name));
-        let back = back.filter(|(v, _)| self.write_back(&f, v).is_ok());
-        let (value, source) = back.unzip();
+        let back = self.take_out(&[full], target).back.pop();
+        let (value, source) = back.map(|b| b.1).unzip();
         json!({"ok": true, "reverted": value.is_some(), "value": value, "source": source})
     }
 
