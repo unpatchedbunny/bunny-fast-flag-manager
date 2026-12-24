@@ -538,6 +538,7 @@ impl Studio {
                     _ => false,
                 };
                 let held = [original, server.as_deref(), current.as_deref()];
+                let back = |to: &str| u.and_then(|u| self.reset_value(u, &known, to, true)).map(|b| b.0);
                 json!({
                     "name": full, "prefix": prefix, "bare": clean, "type": ty,
                     "log": prefix.ends_with("Log"),
@@ -545,6 +546,7 @@ impl Studio {
                     "runtime": server_only(&known, full, clean),
                     "server": server, "server_src": server_src, "server_seen": server_seen,
                     "current": current, "changed": changed,
+                    "reset_server": back("server"), "reset_original": back("original"),
                     "added": u.is_some(),
                     "user_name": u.map(|u| &u.name),
                     "value": u.map(|u| &u.value),

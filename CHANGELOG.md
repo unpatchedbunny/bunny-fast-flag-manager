@@ -11,6 +11,8 @@
 - **Lower FPS in the background** (Settings › Performance, off by default): Roblox runs at 10, 15, 30 or 60 FPS while you use another window, and goes back up when you return.
 - **Check** in the Editor tells you what each of your flags does right now: working, overwritten, needs a Roblox restart, no effect, or can't work.
 - A key bound to an FPS flag now switches the FPS cap while a cap is on.
+- Fixed **Reset to Server**, which put back the original value instead, and the **Reset flags to** setting, which did nothing. It now also decides what flags go back to when you turn them off.
+- Reset in the Editor also works while Roblox is closed, and History can undo every reset.
 - Fixed Auto Apply missing the new game when Roblox was closed and opened again within about a second.
 - If the running game can't be read when your flags are applied, they are now applied as soon as it can be.
 - FPS Unlocker is stricter in a Roblox version it doesn't know: it only changes a value it is sure about.

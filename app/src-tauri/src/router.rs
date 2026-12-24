@@ -292,8 +292,8 @@ pub fn dispatch(app: &AppHandle, studio: &Studio, method: &str, args: &[Value]) 
             a.bool(4),
         ),
         "browser_set" => studio.browser_set(&a.str(0), &a.str(1)),
-        "browser_reset" => studio.browser_reset(&a.str(0)),
-        "revert_flag_to_original" => studio.revert_flag_to_original(&a.str(0)),
+        "browser_reset" => studio.browser_reset(&a.str(0), a.opt_str(1).as_deref()),
+        "revert_flag_to_original" => studio.revert_flag_to_original(&a.str(0), a.opt_str(1).as_deref()),
 
         // Folders, links
         "open_url" => {

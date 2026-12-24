@@ -378,6 +378,10 @@ impl Studio {
     /// Save, then re-apply when Auto Apply is on.
     fn commit(&self) {
         self.save_flags();
+        self.apply_if_auto();
+    }
+
+    fn apply_if_auto(&self) {
         if self.inner.state.lock().settings.auto_apply() {
             self.inject(false);
         }

@@ -39,6 +39,9 @@ pub(crate) enum LiveApply {
     Done,
 }
 
+/// A value a flag goes back to, and which one it is: "server" or "original".
+type Back = (String, &'static str);
+
 pub(crate) fn live_type(f: &UserFlag) -> FlagType {
     infer_type_from_name(&f.name).or_else(|| FlagType::parse(&f.ty)).unwrap_or_else(|| infer_type(&f.value))
 }
@@ -67,16 +70,6 @@ pub(crate) fn status_without_live(f: &UserFlag, known: &KnownFlags) -> &'static 
     }
 }
 
-/// What a revert writes back: the original value, else (`guess`) the
-/// engine default for the name.
-pub(crate) fn reset_value(f: &UserFlag, known: &KnownFlags, guess: bool) -> Option<String> {
-    f.original_value
-        .clone()
-        .filter(|v| !v.is_empty())
-        .or_else(|| known.scanned_original(&f.name).map(str::to_string))
-        .or_else(|| guess.then(|| get_default_value(&f.name).to_string()))
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct LoopCfg {
     interval: Duration,
@@ -88,6 +81,23 @@ pub(crate) struct LoopCfg {
 impl Studio {
     pub(crate) fn live(&self, wait: bool) -> Live {
         self.inner.roblox.live(wait)
+    }
+
+    /// What a flag goes back to: its `to` value ("server" or "original"), else
+    /// the other one while that isn't known, else (`guess`) the engine default
+    /// for the name.
+    pub(crate) fn reset_value(&self, f: &UserFlag, known: &KnownFlags, to: &str, guess: bool) -> Option<Back> {
+        let text = live_type(f) == FlagType::String;
+        let server = self.inner.server.lock().get(f.clean_name()).map(|v| v.0);
+        let server = server.filter(|v| text || !v.is_empty()).map(|v| (v, "server"));
+        let original = |v: &str| (v.to_string(), "original");
+        let builtin = known.scanned_original(&f.name).filter(|v| text || !v.is_empty()).map(original);
+        let kept = f.original_value.as_deref().filter(|v| !v.is_empty()).map(original);
+        // Held by the game before the first write: most likely the server's.
+        let before = kept.clone().filter(|_| f.original_captured);
+        let found = if to == "original" { builtin.or(server) } else { server.or(before).or(builtin) };
+        let default = || Some(get_default_value(&f.name)).filter(|v| guess && !v.is_empty()).map(original);
+        found.or(kept).or_else(default)
     }
 
     pub(crate) fn sync_flag_list(&self, live: &dyn LiveFlags) {
@@ -171,7 +181,7 @@ impl Studio {
         let mut log = Vec::new();
         let (total, enabled) = {
             let mut st = self.inner.state.lock();
-            let fps_on = st.settings.fps_unlocker_enabled();
+            let (fps_on, to) = (st.settings.fps_unlocker_enabled(), st.settings.reset_target());
             let total = st.flags.len();
             let enabled = st.flags.iter().filter(|f| f.enabled).count();
             for f in st.flags.iter_mut() {
@@ -196,7 +206,7 @@ impl Studio {
                 }
                 let ty = live_type(f);
                 let (res, value) = if f.enabled {
-                    if !f.original_captured && c.fits(&name, ty) {
+                    if !f.original_captured && !c.was_written(&name) && c.fits(&name, ty) {
                         if let Some(cur) = c.read(&name, ty).filter(|cur| should_write(Some(cur), &f.value, ty)) {
                             f.original_value = Some(cur);
                             f.original_captured = true;
@@ -204,9 +214,9 @@ impl Studio {
                         }
                     }
                     (c.write(&name, ty, &f.value), f.value.clone())
-                } else if f.live {
-                    match reset_value(f, &known, false) {
-                        Some(v) => (c.write(&name, ty, &v), v),
+                } else if f.live && c.was_written(&name) {
+                    match self.reset_value(f, &known, to, false) {
+                        Some((v, _)) => (c.write(&name, ty, &v), v),
                         None => (LiveWrite::NoAddress, String::new()),
                     }
                 } else {
@@ -407,7 +417,7 @@ impl Studio {
         }
     }
 
-    /// Put every flag's original value back in the running client and stop
+    /// Put Roblox's value back for every flag in the running client and stop
     /// keeping them set. `None` when Roblox can't be written.
     pub(crate) fn revert_all_live(&self, flags: &[UserFlag]) -> Option<usize> {
         {
@@ -415,14 +425,19 @@ impl Studio {
             (ls.applied_pid, ls.owed) = (None, false);
         }
         let Live::Ready(c) = self.live(true) else { return None };
-        let known = self.known();
+        let (known, fps_on, to) = {
+            let st = self.inner.state.lock();
+            (st.known.clone(), st.settings.fps_unlocker_enabled(), st.settings.reset_target())
+        };
         let mut n = 0;
         for f in flags {
             let ty = live_type(f);
-            if ty == FlagType::String || is_log(&f.name, &known) || !c.fits(&f.name, ty) {
+            // Never written here: Roblox's own value is still in place.
+            let unused = !f.enabled && !c.was_written(&f.name) || fps_on && is_fps_flag(&f.name);
+            if unused || is_log(&f.name, &known) || !c.fits(&f.name, ty) {
                 continue;
             }
-            if let Some(v) = reset_value(f, &known, true) {
+            if let Some((v, _)) = self.reset_value(f, &known, to, true) {
                 n += usize::from(c.write(&f.name, ty, &v) == LiveWrite::Done);
             }
         }
@@ -651,74 +666,100 @@ impl Studio {
         }
     }
 
-    /// Write one flag's original value into the running client and make it
-    /// the flag's value, so the loop keeps that instead.
-    fn revert_one(&self, name: &str) -> Value {
-        let Some(f) = self.inner.state.lock().flags.iter().find(|f| f.name == name).cloned() else {
+    /// Write `value` over the flag in the running client: whether it reads back
+    /// the same, or why it wasn't written.
+    fn write_back(&self, f: &UserFlag, value: &str) -> Result<bool, String> {
+        let (known, fps_on, off) = {
+            let st = self.inner.state.lock();
+            (st.known.clone(), st.settings.fps_unlocker_enabled(), st.settings.killswitch_active())
+        };
+        if off {
+            return Err("your flags are off".into());
+        }
+        if fps_on && is_fps_flag(&f.name) {
+            return Err("the FPS cap in Settings sets the frame rate".into());
+        }
+        if is_log(&f.name, &known) {
+            return Err("Roblox reads log levels only when it starts".into());
+        }
+        let c = match self.live(true) {
+            Live::Ready(c) => c,
+            Live::NotRunning => return Err("Roblox isn't running".into()),
+            Live::Unavailable(why) => return Err(why),
+        };
+        let ty = live_type(f);
+        match c.write(&f.name, ty, value) {
+            LiveWrite::Done => {}
+            LiveWrite::NoAddress => return Err("it isn't in the running game".into()),
+            LiveWrite::JsonOnly(why) | LiveWrite::Stale(why) | LiveWrite::Failed(why) => return Err(why),
+        }
+        if let Some(t) = self.inner.state.lock().flags.iter_mut().find(|t| t.name == f.name) {
+            t.live = t.enabled;
+        }
+        Ok(!should_write(c.read(&f.name, ty).as_deref(), value, ty))
+    }
+
+    /// The flag a reset is for, and what it goes back to: `target`, else the
+    /// "Reset flags to" setting.
+    fn reset_of(
+        &self,
+        find: impl Fn(&UserFlag) -> bool,
+        target: Option<&str>,
+    ) -> Option<(UserFlag, &'static str, Option<Back>)> {
+        let (f, to, known) = {
+            let st = self.inner.state.lock();
+            let f = st.flags.iter().find(|f| find(f))?.clone();
+            let to = match target {
+                Some("server") => "server",
+                Some("original") => "original",
+                _ => st.settings.reset_target(),
+            };
+            (f, to, st.known.clone())
+        };
+        let back = self.reset_value(&f, &known, to, true);
+        Some((f, to, back))
+    }
+
+    /// Editor › Reset to Server / Original: the flag takes that value, in the
+    /// list and in the running client.
+    pub fn revert_flag_to_original(&self, name: &str, target: Option<&str>) -> Value {
+        let Some((f, to, back)) = self.reset_of(|f| f.name == name, target) else {
+            self.console().warn(format!("[*] {name} is not in your configuration."));
             return json!({"ok": false, "reason": "not_found"});
         };
-        let Live::Ready(c) = self.live(true) else { return json!({"ok": false, "reason": "not_attached"}) };
-        let known = self.known();
-        let ty = live_type(&f);
-        if ty == FlagType::String || is_log(name, &known) {
-            return json!({"ok": false, "reason": "not_memory_writable"});
-        }
-        let Some(value) = reset_value(&f, &known, true) else { return json!({"ok": false, "reason": "no_original"}) };
-        if c.write(name, ty, &value) != LiveWrite::Done {
-            return json!({"ok": false, "reason": "write_failed"});
-        }
+        let Some((value, source)) = back else {
+            self.console().warn(format!("[*] {name}: Roblox's own value isn't known, so it can't be reset."));
+            return json!({"ok": false, "reason": "no_original"});
+        };
+        self.snapshot(&format!("Before resetting {name}"));
         if let Some(t) = self.inner.state.lock().flags.iter_mut().find(|t| t.name == name) {
             t.value.clone_from(&value);
-            t.live = false;
         }
-        let verified = !should_write(c.read(name, ty).as_deref(), &value, ty);
-        json!({"ok": true, "reason": "written", "verified": verified, "value": value, "source": "original"})
+        self.save_flags();
+        let live = self.write_back(&f, &value);
+        let other = if source == to { String::new() } else { format!(" (its {to} value isn't known)") };
+        let what = format!("Reset {name} to its {source} value {value}{other}");
+        match &live {
+            Ok(true) => self.console().ok(format!("[+] {what} — verified in the running game")),
+            Ok(false) => self.console().warn(format!("[!] {what}, but Roblox may have changed it again")),
+            Err(why) => self.console().info(format!("[*] {what} — only in your list: {why}")),
+        }
+        self.apply_if_auto();
+        self.emit(crate::UiEvent::Refresh);
+        json!({"ok": true, "value": value, "source": source, "written": live.is_ok(), "verified": live == Ok(true)})
     }
 
-    /// Editor › Reset to Original.
-    pub fn revert_flag_to_original(&self, name: &str) -> Value {
-        let res = self.revert_one(name);
-        if res["ok"] == true {
-            self.save_flags();
-            let v = res["value"].as_str().unwrap_or_default();
-            if res["verified"] == true {
-                self.console().ok(format!("[+] Reset {name} to its original value {v} — verified in memory."));
-            } else {
-                self.console()
-                    .warn(format!("[!] Put {name} back to {v}, but couldn't confirm it — Roblox may change it again."));
-            }
-            self.emit(crate::UiEvent::Refresh);
-            return res;
-        }
-        let msg = match res["reason"].as_str().unwrap_or_default() {
-            "not_found" => format!("{name} is not in your configuration."),
-            "not_attached" => "Roblox isn't running — can't reset live. It will reset on next launch.".into(),
-            "not_memory_writable" => {
-                format!("{name} is a string/JSON-only flag — it has no live value to revert (resets on next launch).")
-            }
-            "no_original" => format!("{name} has no original or known default to reset to."),
-            _ => format!("Revert write failed for {name} — its memory page may be locked (JSON-only)."),
-        };
-        self.console().warn(format!("[*] {msg}"));
-        res
-    }
-
-    /// Browser › Reset: put the original value back live, then drop the flag.
-    pub fn browser_reset(&self, name: &str) -> Value {
-        let clean = clean_flag_name(name).to_string();
-        let Some(existing) =
-            self.inner.state.lock().flags.iter().find(|f| f.clean_name() == clean).map(|f| f.name.clone())
-        else {
+    /// Browser › Reset: drop the flag, and put its value back in the running
+    /// client.
+    pub fn browser_reset(&self, name: &str, target: Option<&str>) -> Value {
+        let clean = clean_flag_name(name);
+        let Some((f, _, back)) = self.reset_of(|f| f.clean_name() == clean, target) else {
             return json!({"ok": true, "reverted": false});
         };
-        let res = if self.inner.state.lock().settings.killswitch_active() {
-            json!({"ok": false})
-        } else {
-            self.revert_one(&existing)
-        };
-        self.remove_flags(&[existing]);
-        let reverted = res["ok"] == true;
-        json!({"ok": true, "reverted": reverted, "value": res.get("value"), "source": res.get("source")})
+        self.remove_flags(std::slice::from_ref(&f.name));
+        let back = back.filter(|(v, _)| self.write_back(&f, v).is_ok());
+        let (value, source) = back.unzip();
+        json!({"ok": true, "reverted": value.is_some(), "value": value, "source": source})
     }
 
     /// The Browser's live chip, and a reader for current values.

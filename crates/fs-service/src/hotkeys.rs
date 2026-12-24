@@ -11,7 +11,7 @@ use fs_core::hotkey::{parse_bind, Bind};
 use fs_core::live::should_write;
 use fs_core::names::{is_fps_flag, FlagType};
 
-use crate::live::{is_log, live_type, reset_value};
+use crate::live::{is_log, live_type};
 use crate::{Live, LiveWrite, Studio, UiEvent};
 
 const TICK: Duration = Duration::from_millis(50);
@@ -162,7 +162,7 @@ impl Studio {
         let mut log: Vec<(String, [u8; 3])> = Vec::new();
         {
             let mut st = self.inner.state.lock();
-            let fps_on = st.settings.fps_unlocker_enabled();
+            let (fps_on, to) = (st.settings.fps_unlocker_enabled(), st.settings.reset_target());
             for &(i, bind, toggle) in hit {
                 let Some(f) = st.flags.get_mut(i) else { continue };
                 let name = f.name.clone();
@@ -176,7 +176,7 @@ impl Studio {
                     if f.enabled {
                         f.enabled = false;
                         log.push((format!("[HOTKEY] Toggled OFF {name}"), [255, 150, 150]));
-                        if let (Some(c), Some(back)) = (writable, reset_value(f, &known, false)) {
+                        if let (Some(c), Some((back, _))) = (writable, self.reset_value(f, &known, to, false)) {
                             c.write(&name, ty, &back);
                             f.live = false;
                         }

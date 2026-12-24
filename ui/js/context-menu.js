@@ -320,14 +320,14 @@ function showContextMenu(ev, el) {
         html += `
 <!-- Reset to Server / Original -->
 <div class="cm-card">
-  <div class="cm-row" role="menuitem" tabindex="0" onclick="revertFlagToOriginal(${jsArg(fname)}, 'server')" title="Write the server value into the game">
+  <div class="cm-row" role="menuitem" tabindex="0" onclick="revertFlagToOriginal(${jsArg(fname)}, 'server')" title="Set this flag to the value Roblox's servers use">
     <div style="display:flex; align-items:center; gap:10px;">
       <span class="cm-icon-x">↺</span>
       <span>Reset to Server</span>
     </div>
     ${resetDefaultTag("server")}
   </div>
-  <div class="cm-row" role="menuitem" tabindex="0" onclick="revertFlagToOriginal(${jsArg(fname)}, 'original')" title="Write the built-in value into the game">
+  <div class="cm-row" role="menuitem" tabindex="0" onclick="revertFlagToOriginal(${jsArg(fname)}, 'original')" title="Set this flag to Roblox's built-in value">
     <div style="display:flex; align-items:center; gap:10px;">
       <span class="cm-icon-x">↺</span>
       <span>Reset to Original</span>

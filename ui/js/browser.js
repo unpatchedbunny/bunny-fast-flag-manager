@@ -520,11 +520,10 @@ function browserOpenCopyMenu(ev, name) {
         ["Server", srv],
         ["Current", cur],
     ];
-    // Added flags can also be reset from here, to either value (each falls
-    // back to the other while it is unknown).
+    // Added flags can also be reset from here, to either value.
     const resets = r.added ? [
-        ["Reset to Server", srv != null ? srv : org, "server"],
-        ["Reset to Original", org != null ? org : srv, "original"],
+        ["Reset to Server", r.reset_server, "server"],
+        ["Reset to Original", r.reset_original, "original"],
     ] : [];
     const show = (val) => escHtml(val == null ? "—" : (val === "" ? '""' : val));
     menu.innerHTML = `<div class="bcm-title">${escHtml(r.name)}</div>` +

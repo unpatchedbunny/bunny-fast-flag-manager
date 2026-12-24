@@ -16,6 +16,7 @@ struct FakeLive {
     game: Mutex<std::collections::HashSet<String>>,
     delay: Mutex<Option<f64>>,
     born: Mutex<Option<std::time::SystemTime>>,
+    wrote: Mutex<std::collections::HashSet<String>>,
 }
 
 impl LiveFlags for FakeLive {
@@ -38,13 +39,18 @@ impl LiveFlags for FakeLive {
         self.mem.lock().get(fs_core::names::clean_flag_name(name)).cloned()
     }
     fn write(&self, name: &str, _ty: FlagType, value: &str) -> LiveWrite {
-        match self.mem.lock().get_mut(fs_core::names::clean_flag_name(name)) {
+        let clean = fs_core::names::clean_flag_name(name);
+        match self.mem.lock().get_mut(clean) {
             Some(v) => {
                 *v = value.to_string();
+                self.wrote.lock().insert(clean.to_string());
                 LiveWrite::Done
             }
             None => LiveWrite::NoAddress,
         }
+    }
+    fn was_written(&self, name: &str) -> bool {
+        self.wrote.lock().contains(fs_core::names::clean_flag_name(name))
     }
     fn game_flags(&self) -> std::collections::HashSet<String> {
         self.game.lock().clone()
@@ -316,6 +322,82 @@ fn apply_writes_live_and_flags_off_puts_the_original_back() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(r.roblox.live.read("Fps", FlagType::Int).as_deref(), Some("60"));
+}
+
+/// Roblox runs and sets `Rate` to 15 from its servers; it is built in as 30.
+fn rate_rig(settings: Value) -> Rig {
+    let r = rig(settings);
+    let mut flags: Map<String, Value> = (0..600).map(|i| (format!("Read{i}"), json!(0x200000 + i))).collect();
+    let mut meta: Map<String, Value> = (0..600).map(|i| (format!("Read{i}"), json!(["FInt", "1"]))).collect();
+    flags.insert("Rate".into(), json!(0x300000));
+    meta.insert("Rate".into(), json!(["DFInt", "30"]));
+    assert!(r.studio.use_flag_list(&json!({"build": "version-x", "flags": flags, "meta": meta})));
+    r.roblox.live.mem.lock().insert("Rate".into(), "15".into());
+    *r.roblox.pid.lock() = Some(7);
+    r
+}
+
+#[test]
+fn a_reset_goes_back_to_the_value_it_names() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
+    let s = &r.studio;
+    let mem = || r.roblox.live.read("Rate", FlagType::Int).unwrap();
+    let list = || s.get_user_flags()[0]["value"].clone();
+    let reset = |to| {
+        let v = s.revert_flag_to_original("DFIntRate", Some(to));
+        (v["source"].as_str().unwrap().to_string(), v["value"].as_str().unwrap().to_string())
+    };
+    let is = |source: &str, value: &str| (source.to_string(), value.to_string());
+
+    s.add_flag("DFIntRate", "99");
+    s.inject_user();
+    wait_for_apply(&r, 1);
+    assert_eq!(reset("server"), is("original", "15"), "not known yet: what the game held before");
+    s.inner.server.lock().remember("Rate", "16");
+    assert_eq!((reset("original"), mem()), (is("original", "30"), "30".into()));
+    assert_eq!((reset("server"), mem()), (is("server", "16"), "16".into()));
+
+    s.update_flag("DFIntRate", "99");
+    *r.roblox.pid.lock() = None;
+    assert_eq!((reset("server"), list()), (is("server", "16"), json!("16")), "Roblox closed: for the next start");
+    s.restore_history(s.get_history()[0]["id"].as_str().unwrap());
+    assert_eq!(list(), "99", "undone");
+
+    *r.roblox.pid.lock() = Some(7);
+    s.set_reset_target("original");
+    let res = s.browser_reset("DFIntRate", None);
+    assert_eq!((&res["reverted"], &res["source"], mem()), (&json!(true), &json!("original"), "30".into()));
+    assert_eq!(s.get_user_flags(), json!([]));
+    s.restore_history(s.get_history()[0]["id"].as_str().unwrap());
+    assert_eq!(list(), "99", "undone with the user's value");
+}
+
+#[test]
+fn turning_flags_off_follows_the_reset_setting() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3, "reset_target": "original"}));
+    let s = &r.studio;
+    let mem = |n: &str| r.roblox.live.read(n, FlagType::Int).unwrap();
+    r.roblox.live.mem.lock().insert("Read1".into(), "7".into());
+    s.inner.server.lock().remember("Rate", "15");
+    s.add_flag("DFIntRate", "99");
+    s.add_flag("FIntRead1", "50");
+    s.toggle_flag_apply("FIntRead1");
+    s.inject_user();
+    wait_for_apply(&r, 1);
+    assert_eq!((mem("Rate"), mem("Read1")), ("99".into(), "7".into()));
+
+    s.toggle_flag_apply("DFIntRate");
+    s.inject_user();
+    wait_for_apply(&r, 2);
+    assert_eq!(mem("Rate"), "30", "one flag off");
+
+    s.toggle_flag_apply("DFIntRate");
+    s.set_reset_target("server");
+    s.inject_user();
+    wait_for_apply(&r, 3);
+    let flags = s.inner.state.lock().flags.clone();
+    s.revert_all_live(&flags);
+    assert_eq!((mem("Rate"), mem("Read1")), ("15".into(), "7".into()), "the flag that was off is left alone");
 }
 
 #[test]
