@@ -73,7 +73,8 @@ Dependency rule: arrows point down only. `fs-core` has no OS calls beyond files;
 - **Flags that leave the list.** Only `Studio::change_list` takes flags out. It
   puts Roblox's values back in the running client under the lock the list
   changes under, and the enforcement loop checks for a change under that lock
-  before each write, so a removed flag can't come back.
+  before each write, so a removed flag can't come back. In a client that is
+  still loading (its first 30 s) they are put back again if they return.
 - **FPS Unlocker.** `fs-live/src/sched.rs` finds Roblox's task scheduler by its
   shape among the image's globals. It tries the layout of current builds first,
   then works the layout out; when that is unclear it writes nothing. The shape

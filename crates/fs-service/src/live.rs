@@ -28,6 +28,7 @@ const TURBO_FULL: Duration = Duration::from_millis(500);
 const PID_CHECK: Duration = Duration::from_secs(1);
 const SETTINGS_RELOAD: Duration = Duration::from_secs(3);
 const ENFORCE_LOG_EVERY: Duration = Duration::from_secs(60);
+const KEEP_BACK_EVERY: Duration = Duration::from_millis(500);
 
 const MEM_OK: Rgb = [100, 255, 100];
 const GREY: Rgb = [180, 180, 180];
@@ -61,6 +62,17 @@ pub(crate) fn is_log(name: &str, known: &KnownFlags) -> bool {
 
 fn is_dynamic(name: &str, known: &KnownFlags) -> bool {
     prefix_of(name, known).starts_with("DF")
+}
+
+/// Whether the client holds the user's value for this flag.
+fn holds(c: &dyn LiveFlags, f: &UserFlag) -> bool {
+    let ty = live_type(f);
+    c.read(&f.name, ty).is_some_and(|v| !should_write(Some(&v), &f.value, ty))
+}
+
+/// Roblox still applies the settings it downloads and its settings file.
+fn loading(c: &dyn LiveFlags) -> bool {
+    c.started().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < SERVER_SETTLE)
 }
 
 pub(crate) fn status_without_live(f: &UserFlag, known: &KnownFlags) -> &'static str {
@@ -431,6 +443,7 @@ impl Studio {
             self.inner.edits.fetch_add(1, Ordering::AcqRel);
             self.put_back(&st, &*c, flags.iter(), None)
         };
+        self.keep_back(c, flags.to_vec(), None);
         self.log_stuck(&stuck);
         Some(done.len())
     }
@@ -440,7 +453,7 @@ impl Studio {
     /// "original"), else what the "Reset flags to" setting says.
     pub(crate) fn change_list(
         &self,
-        pick: Option<&str>,
+        pick: Option<&'static str>,
         change: impl FnOnce(&mut Vec<UserFlag>),
     ) -> Vec<(String, Back)> {
         let live = self.live(false);
@@ -458,8 +471,8 @@ impl Studio {
             }
         }
         let on: HashSet<&str> = st.flags.iter().filter(|f| f.enabled).map(UserFlag::clean_name).collect();
-        let gone: Vec<&UserFlag> =
-            before.iter().filter(|f| (f.enabled || f.live) && !on.contains(f.clean_name())).collect();
+        let gone: Vec<UserFlag> =
+            before.iter().filter(|f| (f.enabled || f.live) && !on.contains(f.clean_name())).cloned().collect();
         let c = match live {
             Live::Ready(c) if !gone.is_empty() => c,
             Live::Unavailable(why) if !gone.is_empty() => {
@@ -471,11 +484,12 @@ impl Studio {
             }
             _ => return Vec::new(),
         };
-        let (done, stuck) = self.put_back(&st, &*c, gone.into_iter(), pick);
+        let (done, stuck) = self.put_back(&st, &*c, gone.iter(), pick);
         for f in st.flags.iter_mut().filter(|f| f.live && !f.enabled) {
             f.live = !done.iter().any(|(name, _)| clean_flag_name(name) == f.clean_name());
         }
         drop(st);
+        self.keep_back(c, gone, pick);
         match &done[..] {
             [] => {}
             [(name, (value, _))] => {
@@ -507,8 +521,7 @@ impl Studio {
             }
             // Written here, or read by Roblox from its settings file. Any
             // other value is Roblox's own: left alone unless the user picked one.
-            let theirs = || c.read(&f.name, ty).is_some_and(|v| !should_write(Some(&v), &f.value, ty));
-            if pick.is_none() && !c.was_written(&f.name) && !theirs() {
+            if pick.is_none() && !c.was_written(&f.name) && !holds(c, f) {
                 continue;
             }
             match self.reset_value(f, &st.known, to, true) {
@@ -517,6 +530,24 @@ impl Studio {
             }
         }
         (done, stuck)
+    }
+
+    /// While Roblox loads, "Write flags before Roblox starts" and its settings
+    /// file can set the user's values again: put `gone` back until it has loaded.
+    fn keep_back(&self, c: Arc<dyn LiveFlags>, gone: Vec<UserFlag>, pick: Option<&'static str>) {
+        if gone.is_empty() || !loading(&*c) {
+            return;
+        }
+        let me = self.clone();
+        std::thread::spawn(move || {
+            while loading(&*c) {
+                std::thread::sleep(KEEP_BACK_EVERY);
+                let st = me.inner.state.lock();
+                let on: HashSet<&str> = st.flags.iter().filter(|f| f.enabled).map(UserFlag::clean_name).collect();
+                let again = gone.iter().filter(|f| !on.contains(f.clean_name()) && holds(&*c, f));
+                me.put_back(&st, &*c, again, pick);
+            }
+        });
     }
 
     fn log_stuck(&self, names: &[String]) {
@@ -840,7 +871,8 @@ impl Studio {
         let Some(full) = full else {
             return json!({"ok": true, "reverted": false});
         };
-        let back = self.take_out(&[full], target).back.pop();
+        let pick = target.map(|t| if t == "original" { "original" } else { "server" });
+        let back = self.take_out(&[full], pick).back.pop();
         let (value, source) = back.map(|b| b.1).unzip();
         json!({"ok": true, "reverted": value.is_some(), "value": value, "source": source})
     }

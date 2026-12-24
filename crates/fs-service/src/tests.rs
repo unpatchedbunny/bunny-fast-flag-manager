@@ -463,6 +463,33 @@ fn reset_to_default_puts_flags_back_and_keeps_them_in_the_backup() {
 }
 
 #[test]
+fn a_flag_removed_while_roblox_loads_stays_out_of_the_game() {
+    let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
+    let s = &r.studio;
+    let mem = || r.roblox.live.read("Rate", FlagType::Int).unwrap();
+    s.add_flag("DFIntRate", "99");
+    s.inject_user();
+    wait_for_apply(&r, 1);
+    *r.roblox.live.born.lock() = Some(std::time::SystemTime::now() - Duration::from_secs(28));
+    let set_again = || r.roblox.live.mem.lock().insert("Rate".into(), "99".into());
+
+    s.remove_flags(&["DFIntRate".into()]);
+    assert_eq!(mem(), "15");
+    set_again();
+    for _ in 0..150 {
+        std::thread::sleep(Duration::from_millis(10));
+        if mem() == "15" {
+            break;
+        }
+    }
+    assert_eq!(mem(), "15", "set again by the early write");
+    s.add_flag("DFIntRate", "99");
+    set_again();
+    std::thread::sleep(Duration::from_millis(700));
+    assert_eq!(mem(), "99", "the user has it again");
+}
+
+#[test]
 fn a_flag_removed_during_enforcement_stays_out_of_the_game() {
     let r = rate_rig(json!({"auto_apply": false, "layout_version": 3}));
     let s = &r.studio;

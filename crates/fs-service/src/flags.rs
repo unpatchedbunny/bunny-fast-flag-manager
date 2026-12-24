@@ -251,7 +251,7 @@ impl Studio {
     }
 
     /// Remove flags; `pick` is the value the user wants back in the running game.
-    pub(crate) fn take_out(&self, names: &[String], pick: Option<&str>) -> TakenOut {
+    pub(crate) fn take_out(&self, names: &[String], pick: Option<&'static str>) -> TakenOut {
         let undo = self.snapshot(&format!("Before removing {} flag(s)", names.len()));
         let mut removed = 0;
         let back = self.change_list(pick, |list| {
