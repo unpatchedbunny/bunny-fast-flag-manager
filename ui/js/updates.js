@@ -122,8 +122,7 @@ async function installUpdateNow() {
         if (typeof showConfirmModal !== "function") return resolve(true);
         showConfirmModal(
             `Update to v${st.version || "?"}`,
-            "Bunny Fast Flag Manager downloads the new version, checks it, closes and installs it, " +
-                "then starts again. Roblox keeps running.",
+            "Installs the new version and restarts the app. Roblox keeps running.",
             () => resolve(true),
             { okLabel: "Update", danger: false, onCancel: () => resolve(false) },
         );
@@ -170,9 +169,8 @@ function resetToDefaults() {
     if (!hasApi("reset_to_defaults")) return;
     showConfirmModal(
         "Reset Bunny Fast Flag Manager to default?",
-        "This removes every setting, your flags, presets, custom flags, history " +
-            "and caches, as on a fresh install. Flags written for Roblox are cleared " +
-            "and Bunny Fast Flag Manager restarts. A backup .zip is saved first in " +
+        "Clears all settings, flags, presets and history, then restarts the app. " +
+            "A backup is saved first in " +
             "%USERPROFILE%\\.FFlagManager\\reset_backups.",
         async () => {
             const btn = document.getElementById("reset-all-btn");

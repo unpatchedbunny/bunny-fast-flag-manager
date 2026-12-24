@@ -71,7 +71,7 @@ function resetDefaultTag(target) {
 async function removeUnavailableFlags() {
     showConfirmModal(
         "Remove unavailable flags",
-        "Remove every flag that didn't apply in the last Apply: flags that only work after a Roblox restart and flags that couldn't be applied at all. You can undo this from History.",
+        "Removes every flag that didn't apply last time, including ones waiting for a Roblox restart. You can undo this from History.",
         async () => {
             try {
                 const r = await studioBridge.api.remove_unavailable_flags();

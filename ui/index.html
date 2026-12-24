@@ -477,7 +477,7 @@
                                     onclick="
                                         showConfirmModal(
                                             'Clear All Flags',
-                                            'This will remove all flags from your configuration and put Roblox\'s values back in the running game. You can undo it with the Undo button that appears afterwards, or restore it later from History.',
+                                            'Removes all your flags and puts Roblox\'s values back in the running game. You can undo this from History.',
                                             clearAll,
                                             { okLabel: 'Clear All' },
                                         )
@@ -536,7 +536,7 @@
                                 class="btn btn-danger"
                                 id="reapply-btn"
                                 onclick="killAndReapply()"
-                                title="Close Roblox and start it again with your flags (for flags Roblox reads only at startup)"
+                                title="Close Roblox and start it again with your flags"
                             >
                                 Kill & Relaunch
                             </button>
@@ -853,7 +853,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >On (recommended): waits for Roblox's server settings (up to 30 s) so they don't overwrite your flags.</span
+                                    >Recommended. Stops Roblox's server settings from overwriting your flags.</span
                                 >
                             </div>
                             <div
@@ -882,7 +882,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >Starts Roblox paused and sets your flags before it runs. Turn off if Roblox stops opening.</span
+                                    >Turn this off if Roblox stops opening.</span
                                 >
                             </div>
                             <div
@@ -913,7 +913,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >On: your flags apply only while Bunny Fast Flag Manager is open (closing it empties Roblox's settings file). Off: they stay and apply even without Bunny Fast Flag Manager.</span
+                                    >Off: your flags stay in Roblox even when this app is closed.</span
                                 >
                             </div>
 
@@ -952,7 +952,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >The value a flag goes back to when you reset it, remove it or turn flags off. Server value: what Roblox's servers set. Original value: Roblox's built-in default. If one isn't known, the other is used.</span
+                                    >What a flag returns to when reset, removed or turned off: the value from Roblox's servers, or its built-in default.</span
                                 >
                             </div>
 
@@ -994,7 +994,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >Same as "Flags on" in the Editor. Off puts every flag back at once; on re-applies them, no restart needed.</span
+                                    >Off puts Roblox's values back. On applies your flags again.</span
                                 >
                                 <div
                                     style="
@@ -1058,7 +1058,7 @@
                                 <span
                                     class="settings-label"
                                     style="font-size: 11px; color: var(--text-dark)"
-                                    >On (recommended): binds and the Flags hotkey work only while Roblox is in front.</span
+                                    >Recommended. Keeps hotkeys from triggering in other apps.</span
                                 >
                             </div>
                         </div>
@@ -1079,13 +1079,13 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">FPS Unlocker</span>
-                                    <span class="settings-hint">Sets the cap below in the game you have open, right away. <strong>Off</strong>: Roblox&rsquo;s own frame rate comes back. This changes Roblox&rsquo;s frame limiter, not a flag, so the risk to your account may be higher.</span>
+                                    <span class="settings-hint">Changes the FPS cap in the running game. May be riskier for your account than flags.</span>
                                 </div>
                             </div>
                             <div class="settings-row fps-cap-row" id="fps-cap-row">
                                 <div class="settings-text">
                                     <span class="settings-label">FPS cap</span>
-                                    <span class="settings-hint">30 to 9999 (Unlimited). While a cap is set here, FPS flags are turned off, and a key you bound to one switches this cap.</span>
+                                    <span class="settings-hint">30 to 9999 (Unlimited). Replaces FPS flags.</span>
                                 </div>
                                 <div class="fps-cap-controls">
                                     <div class="fps-presets" role="group" aria-label="FPS cap presets">
@@ -1132,7 +1132,7 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Set the cap in Roblox&rsquo;s settings file</span>
-                                    <span class="settings-hint">Applies the next time Roblox starts. Works with or without FPS Unlocker, and doesn&rsquo;t touch the running game.</span>
+                                    <span class="settings-hint">Applies the next time Roblox starts.</span>
                                 </div>
                             </div>
                             <div class="settings-row fps-cap-row" id="fps-background-row">
@@ -1147,7 +1147,7 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Lower FPS in the background</span>
-                                    <span class="settings-hint">While you use another window, Roblox runs at this frame rate, for less heat and GPU load. It goes back up when you return to the game. Works with or without FPS Unlocker, and changes the same frame limiter.</span>
+                                    <span class="settings-hint">Lowers FPS while you use another window. Same risk as FPS Unlocker.</span>
                                 </div>
                                 <div class="fps-presets" id="fps-background-presets" role="group" aria-label="FPS in the background">
                                     <button type="button" class="fps-preset" data-fps="10" onclick="setFpsBackgroundCap(10)">10</button>
@@ -1211,7 +1211,7 @@
                                         margin-top: 2px;
                                     "
                                 >
-                                    Waits this many seconds after Roblox opens before applying your flags. Flags Roblox reads only at startup won't take effect.
+                                    Seconds to wait after Roblox opens. Startup-only flags won't apply.
                                 </div>
                             </div>
                             <div
@@ -1263,9 +1263,7 @@
                                         margin-top: 2px;
                                     "
                                 >
-                                    How many configuration snapshots to keep
-                                    (max 100). Drag to <strong>Off</strong> to
-                                    stop saving history entirely.
+                                    Snapshots to keep (max 100). <strong>Off</strong> saves none.
                                 </div>
                             </div>
                         </div>
@@ -1285,7 +1283,7 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Close to system tray</span>
-                                    <span class="settings-hint">On: the &times; button hides Bunny Fast Flag Manager next to the clock, where it keeps your flags working. Off: &times; quits.</span>
+                                    <span class="settings-hint">&times; hides the app next to the clock instead of quitting.</span>
                                 </div>
                             </div>
                         </div>
@@ -1317,7 +1315,7 @@
                                 </label>
                                 <div class="settings-text">
                                     <span class="settings-label">Auto Update</span>
-                                    <span class="settings-hint">On: installs Bunny Fast Flag Manager updates by itself while Roblox is closed. Off: you install them with Update now.</span>
+                                    <span class="settings-hint">Installs app updates by itself while Roblox is closed.</span>
                                 </div>
                             </div>
                         </div>
@@ -1433,11 +1431,7 @@
                                     line-height: 1.5;
                                 "
                             >
-                                <strong>Turbo</strong> fixes flags Roblox reverts
-                                mid-game almost instantly (no in-game flicker),
-                                using a tight background loop for a small extra CPU
-                                cost. <strong>Watchdog</strong> re-checks every few
-                                seconds — lighter on the system.
+                                <strong>Turbo</strong>: restores changed flags almost instantly, uses a little more CPU. <strong>Watchdog</strong>: checks every few seconds.
                             </div>
                         </div>
 
@@ -1465,10 +1459,7 @@
                                     line-height: 1.5;
                                 "
                             >
-                                <strong>Off</strong> (default): Bunny Fast Flag Manager opens only when you
-                                open it; clicking Play launches Roblox directly.
-                                <strong>On</strong>: clicking Play launches through Bunny Fast Flag Manager so
-                                your flags apply automatically.
+                                Clicking Play opens this app first, so your flags apply automatically.
                             </div>
                         </div>
 
@@ -1494,9 +1485,7 @@
                                     line-height: 1.5;
                                 "
                             >
-                                Click a shortcut, then press new keys. &times; turns it off,
-                                &#x21BA; restores the default. Flag hotkeys are set in
-                                Settings &rsaquo; Flags and a flag's right-click menu.
+                                Click a shortcut, then press new keys. &times; turns it off, &#x21BA; resets it.
                             </div>
                         </div>
                         <div class="settings-section settings-card" data-cat="app" id="help-card">
@@ -1511,7 +1500,7 @@
                             <div class="settings-row">
                                 <div class="settings-text">
                                     <span class="settings-label">Account safety</span>
-                                    <span class="settings-hint">What Bunny Fast Flag Manager changes in Roblox, and the risk.</span>
+                                    <span class="settings-hint">What this app changes in Roblox, and the risk.</span>
                                 </div>
                                 <button type="button" class="btn btn-secondary" onclick="showRiskNotice(true)">Read</button>
                             </div>
@@ -1522,7 +1511,7 @@
                             <div class="settings-row">
                                 <div class="settings-text">
                                     <span class="settings-label">Reset to default</span>
-                                    <span class="settings-hint">Resets every setting, flag, preset and cache. A backup is saved first, then Bunny Fast Flag Manager restarts.</span>
+                                    <span class="settings-hint">Clears all settings, flags and presets. A backup is saved first.</span>
                                 </div>
                                 <button type="button" class="btn btn-danger" id="reset-all-btn" onclick="resetToDefaults()">Reset to default</button>
                             </div>
@@ -1537,7 +1526,7 @@
                                 <span class="toggle"><input type="checkbox" id="browser-added" onchange="browserToggleAdded(this.checked)" /><span class="toggle-slider"></span></span>
                                 Added only
                             </label>
-                            <label class="browser-toggle" title="Hide flags with no built-in value: Roblox only gets them from its server, and changing them often does nothing">
+                            <label class="browser-toggle" title="Hide flags that only come from Roblox's server. Changing them often does nothing">
                                 <span class="toggle"><input type="checkbox" id="browser-hide-server" onchange="browserToggleServer(this.checked)" checked /><span class="toggle-slider"></span></span>
                                 Hide server-only
                             </label>
@@ -1561,8 +1550,7 @@
                             <div class="browser-content" id="browser-content"></div>
                         </div>
                         <div class="browser-empty" id="browser-empty" style="display: none">
-                            No flags yet. Open Roblox: Bunny Fast Flag Manager reads its flags on
-                            its own while it runs.
+                            No flags yet. Open Roblox to load them.
                         </div>
                     </div>
                 </div>
@@ -1643,28 +1631,28 @@
                 <input type="radio" name="export-fmt" value="base64">
                 <div class="export-fmt-text">
                   <div class="export-fmt-title">Base64 (compressed)</div>
-                  <div class="export-fmt-desc">One line of text with everything, keybinds included. Best for sharing with other Bunny Fast Flag Manager users.</div>
+                  <div class="export-fmt-desc">One line with everything, binds included. For this app only.</div>
                 </div>
               </label>
               <label class="export-fmt-row">
                 <input type="radio" name="export-fmt" value="json-flags-only">
                 <div class="export-fmt-text">
                   <div class="export-fmt-title">JSON — flags only</div>
-                  <div class="export-fmt-desc">Standard FastFlag map ({ "FlagName": "value" }). Drop-in for Bloxstrap and other tools. No binds.</div>
+                  <div class="export-fmt-desc">Works with Bloxstrap and other tools. No binds.</div>
                 </div>
               </label>
               <label class="export-fmt-row">
                 <input type="radio" name="export-fmt" value="json-with-binds" checked>
                 <div class="export-fmt-text">
                   <div class="export-fmt-title">JSON — with binds <span style="color: var(--accent); font-weight: 700;">★</span></div>
-                  <div class="export-fmt-desc">Preset name + flags including keybinds, toggle binds, and cycle states. No internal IDs.</div>
+                  <div class="export-fmt-desc">Preset name, flags and all binds.</div>
                 </div>
               </label>
               <label class="export-fmt-row">
                 <input type="radio" name="export-fmt" value="txt">
                 <div class="export-fmt-text">
                   <div class="export-fmt-title">Plain text (.txt)</div>
-                  <div class="export-fmt-desc">FlagName=value, one per line. Easiest to read/edit by hand. Loses bind info.</div>
+                  <div class="export-fmt-desc">FlagName=value, one per line. No binds.</div>
                 </div>
               </label>
             </div>

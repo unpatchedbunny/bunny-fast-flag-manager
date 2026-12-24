@@ -17,6 +17,7 @@
 - Fixed Auto Apply missing the new game when Roblox was closed and opened again within about a second.
 - If the running game can't be read when your flags are applied, they are now applied as soon as it can be.
 - FPS Unlocker is stricter in a Roblox version it doesn't know: it only changes a value it is sure about.
+- Shorter descriptions in Settings, dialogs and Export.
 
 ## 1.1.1
 
